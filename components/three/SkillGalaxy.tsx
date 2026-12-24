@@ -2,10 +2,11 @@
 
 import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { skillStore } from '@/components/skills/store'
 import { skillGroups } from '@/data/skills'
+import { fontFamilies, useFontsReady } from './fonts'
 import { mulberry32 } from './glowPoints'
 import { isUiTarget } from './pointer'
 import { ACCENT, getGlowTexture, makeLabelTexture } from './textures'
@@ -100,23 +101,6 @@ function buildGalaxy() {
   return { nodes, hubAngles, hubOf }
 }
 
-function useFontsReady() {
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    let alive = true
-    const css = getComputedStyle(document.documentElement)
-    const loads = [
-      document.fonts.load(`600 40px ${css.getPropertyValue('--font-sans').trim() || 'sans-serif'}`),
-      document.fonts.load(`600 40px ${css.getPropertyValue('--font-mono').trim() || 'monospace'}`)
-    ]
-    Promise.allSettled(loads).then(() => alive && setReady(true))
-    return () => {
-      alive = false
-    }
-  }, [])
-  return ready
-}
-
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3)
 
 /** Interactive 3D map of the AI stack, synced with the HTML SkillsPanel through `skillStore`. */
@@ -127,9 +111,7 @@ export function SkillGalaxy({ animate }: { animate: boolean }) {
 
   const labels = useMemo(() => {
     if (!fontsReady) return null
-    const css = getComputedStyle(document.documentElement)
-    const sans = css.getPropertyValue('--font-sans').trim() || 'sans-serif'
-    const mono = css.getPropertyValue('--font-mono').trim() || 'monospace'
+    const { sans, mono } = fontFamilies()
     return nodes.map((n) =>
       n.kind === 'hub'
         ? makeLabelTexture(n.label, { family: mono, size: 40, weight: 600, tracking: 4 })

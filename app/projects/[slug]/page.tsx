@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { projects } from '@/data/projects'
 import { Reveal } from '@/components/motion/Reveal'
+import { AgentFlow } from '@/components/projects/AgentFlow'
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }))
@@ -52,6 +53,8 @@ export default function ProjectPage({ params }: PageProps) {
           />
         </div>
       ) : null}
+
+      {project.flow ? <AgentFlow flow={project.flow} /> : null}
 
       <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-6">
         <p className="text-sm text-white/80">{project.summary}</p>

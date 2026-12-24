@@ -2,14 +2,19 @@
 
 import { PerformanceMonitor, useProgress } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useRouter } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { bootStore, isBootDone } from '@/components/boot/store'
 import { avatar } from '@/data/avatar'
 import { Avatar } from './Avatar'
+import { Bloom } from './Bloom'
 import { DeepNet } from './DeepNet'
 import { Dust } from './Dust'
+import { endFlight, flightProgress, setFlightNavigator, startFlight } from './flight'
 import { scenePointer, useScenePointer } from './pointer'
+import { ProjectHolos } from './ProjectHolos'
 import { Rail } from './Rail'
 import { SkillGalaxy } from './SkillGalaxy'
 import { Stage } from './Stage'
@@ -18,6 +23,8 @@ import { Veil } from './Veil'
 import {
   CONTACT_POS,
   HERO_POS,
+  PANELS_POS,
+  WALK_LEAD,
   measureStations,
   smootherstep,
   world,
@@ -27,8 +34,16 @@ import {
 
 const lerp = THREE.MathUtils.lerp
 const clamp = THREE.MathUtils.clamp
-const PARAM_KEYS: Array<keyof Params> = ['avatar', 'stage', 'net', 'galaxy', 'rail', 'veilBase', 'veilOut']
+const PARAM_KEYS: Array<keyof Params> = ['avatar', 'stage', 'net', 'galaxy', 'rail', 'panels', 'veilBase', 'veilOut']
 const INTRO_PULLBACK = 2.2
+/** Camera distance in front of a project screen at the end of the dive: the screen overfills the view */
+const DIVE_DISTANCE = 1.1
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+
+function dampAngle(current: number, target: number, lambda: number, dt: number) {
+  const diff = THREE.MathUtils.euclideanModulo(target - current + Math.PI, Math.PI * 2) - Math.PI
+  return current + diff * (1 - Math.exp(-lambda * dt))
+}
 
 /** Scroll position → camera pose, lens shift and scene parameters, every frame. */
 function TimelineDriver({ animate, active }: { animate: boolean; active: boolean }) {
@@ -40,12 +55,13 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
       pos: new THREE.Vector3(),
       target: new THREE.Vector3(),
       prev: new THREE.Vector3(),
+      dive: new THREE.Vector3(),
       rectA: new THREE.Vector4(),
       rectB: new THREE.Vector4()
     }),
     []
   )
-  const motion = useRef({ intro: animate ? 0 : 1, px: 0, py: 0, ready: false })
+  const motion = useRef({ intro: animate ? 0 : 1, px: 0, py: 0, ready: false, walkerReady: false })
 
   useEffect(() => {
     if (!active) return
@@ -106,9 +122,17 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
       m.py = THREE.MathUtils.damp(m.py, clamp(scenePointer.y, -1, 1), 3, dt)
       pos.x += m.px * 0.25
       pos.y += m.py * 0.12
-      // First visit: ease in from a little further back
-      m.intro = Math.min(1, m.intro + dt * 0.5)
+      // First visit: ease in from a little further back (after the boot overlay, if it plays)
+      if (isBootDone()) m.intro = Math.min(1, m.intro + dt * 0.5)
       pos.z += (1 - (1 - Math.pow(1 - m.intro, 3))) * INTRO_PULLBACK * clamp(1 - sy / vh, 0, 1)
+    }
+
+    // Dive into a project's hologram screen: blend from the scroll pose to just in front of it
+    const dive = world.flight ? easeInOutCubic(flightProgress()) : 0
+    if (dive > 0) {
+      pos.lerp(tmp.dive.set(PANELS_POS.x, PANELS_POS.y, PANELS_POS.z + DIVE_DISTANCE), dive)
+      pos.y += Math.sin(Math.PI * dive) * 0.5
+      target.lerp(PANELS_POS, dive)
     }
 
     if (m.ready && dt > 0) world.velocity.subVectors(pos, tmp.prev).divideScalar(dt)
@@ -120,39 +144,59 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
     camera.position.copy(pos)
     camera.lookAt(target)
 
-    // Lens shift: project the focal point into the active slot so 3D content sits in the layout
-    const slotOffset = (st: MeasuredStation) => {
-      if (!st.slot) return [0, 0] as const
-      const cx = st.slot.left + st.slot.width / 2
-      const cy = st.slot.top + st.slot.height / 2 - sy
+    // Lens shift: project the focal point into the active slot so 3D content sits in the layout.
+    // Slot boxes are read live: cheap for two elements, and correct for sticky slots.
+    const boxA = a.el?.getBoundingClientRect() ?? null
+    const boxB = b === a ? boxA : (b.el?.getBoundingClientRect() ?? null)
+    const slotOffset = (box: DOMRect | null) => {
+      if (!box) return [0, 0] as const
+      const cx = box.left + box.width / 2
+      const cy = box.top + box.height / 2
       return [vw / 2 - cx, clamp(vh / 2 - cy, -vh * 0.75, vh * 0.75)] as const
     }
-    const [ax, ay] = slotOffset(a)
-    const [bx, by] = slotOffset(b)
-    camera.setViewOffset(vw, vh, lerp(ax, bx, e), lerp(ay, by, e), vw, vh)
+    const [ax, ay] = slotOffset(boxA)
+    const [bx, by] = slotOffset(boxB)
+    camera.setViewOffset(vw, vh, lerp(ax, bx, e) * (1 - dive), lerp(ay, by, e) * (1 - dive), vw, vh)
     camera.updateProjectionMatrix()
 
     // Readability veil: spotlight the slot, dim the rest
-    const slotRect = (st: MeasuredStation, out: THREE.Vector4) => {
-      if (!st.slot) return out.set(0, 0, 1, 1)
-      const top = st.slot.top - sy
-      return out.set(
-        st.slot.left / vw,
-        1 - (top + st.slot.height) / vh,
-        (st.slot.left + st.slot.width) / vw,
-        1 - top / vh
-      )
+    const slotRect = (box: DOMRect | null, out: THREE.Vector4) => {
+      if (!box) return out.set(0, 0, 1, 1)
+      return out.set(box.left / vw, 1 - box.bottom / vh, box.right / vw, 1 - box.top / vh)
     }
-    world.veilRect.lerpVectors(slotRect(a, tmp.rectA), slotRect(b, tmp.rectB), e)
+    world.veilRect.lerpVectors(slotRect(boxA, tmp.rectA), slotRect(boxB, tmp.rectB), e)
 
-    for (const k of PARAM_KEYS) world.params[k] = lerp(a.def.params[k], b.def.params[k], e)
+    for (const k of PARAM_KEYS) world.params[k] = lerp(a.params[k], b.params[k], e)
     world.station = (e < 0.5 ? a : b).def.name
+    if (dive > 0) {
+      for (const k of ['avatar', 'stage', 'galaxy', 'rail', 'veilOut'] as const) world.params[k] *= 1 - dive
+      // The screen fills the view, then everything fades to black as the case study loads
+      world.params.veilBase = Math.max(world.params.veilBase * (1 - dive), THREE.MathUtils.smoothstep(dive, 0.82, 1) * 0.9)
+    }
 
-    // The avatar teleports between the hero and contact platforms while it is dissolved
+    // The platform teleports between the hero and contact stations while it is powered down
     const hero = S.find((s) => s.def.name === 'hero')
     const contact = S.find((s) => s.def.name === 'contact')
     const towardContact = hero && contact ? sy > (hero.key + contact.key) / 2 : false
     world.avatarAt.copy(towardContact ? CONTACT_POS : HERO_POS)
+
+    // The avatar walks a fixed distance ahead of the station camera (no parallax, intro or compact
+    // offsets), so it stands exactly on the hero and contact platforms and walks the rail between them
+    const wk = world.walker
+    const walkZ = lerp(a.def.camera[2] - (a.def.lead ?? WALK_LEAD), b.def.camera[2] - (b.def.lead ?? WALK_LEAD), e)
+    const lastZ = wk.pos.z
+    const snap = !animate || !m.walkerReady || world.params.avatar < 0.02
+    wk.pos.set(0, 0, snap ? walkZ : THREE.MathUtils.damp(lastZ, walkZ, 5, dt))
+    m.walkerReady = true
+    const vz = snap || dt <= 0 ? 0 : (wk.pos.z - lastZ) / dt
+    wk.speed = animate ? THREE.MathUtils.damp(wk.speed, Math.abs(vz), 6, dt) : 0
+    const toCamera = Math.atan2(pos.x - wk.pos.x, pos.z - wk.pos.z)
+    // Face the way it's walking; stop and turn to look at you when the scrolling stops
+    const desired = wk.speed > 0.35 ? (vz < 0 ? Math.PI : 0) : toCamera
+    wk.yaw = snap ? desired : dampAngle(wk.yaw, desired, 7, dt)
+    const facing = Math.abs(THREE.MathUtils.euclideanModulo(wk.yaw - toCamera + Math.PI, Math.PI * 2) - Math.PI) < 0.35
+    const onPlatform = wk.pos.distanceTo(HERO_POS) < 0.3 || wk.pos.distanceTo(CONTACT_POS) < 0.3
+    wk.home = onPlatform && wk.speed < 0.2 && facing
   }, -1)
 
   return null
@@ -180,12 +224,27 @@ function StudioEnvironment() {
   return null
 }
 
-/** Avatar, platform and their lights travel together between the hero and contact stations. */
+/** The platform teleports between the hero and contact stations. */
 function StationRig({ animate }: { animate: boolean }) {
   const group = useRef<THREE.Group>(null)
-  const lightTarget = useMemo(() => new THREE.Object3D(), [])
   useFrame(() => {
     group.current?.position.copy(world.avatarAt)
+  })
+  return (
+    <group ref={group}>
+      <Stage animate={animate} />
+    </group>
+  )
+}
+
+/** The avatar and its key lights, walking the world (see the walker in TimelineDriver). */
+function WalkerRig({ animate }: { animate: boolean }) {
+  const group = useRef<THREE.Group>(null)
+  const body = useRef<THREE.Group>(null)
+  const lightTarget = useMemo(() => new THREE.Object3D(), [])
+  useFrame(() => {
+    group.current?.position.copy(world.walker.pos)
+    if (body.current) body.current.rotation.y = world.walker.yaw
   })
   return (
     <group ref={group}>
@@ -195,24 +254,32 @@ function StationRig({ animate }: { animate: boolean }) {
       <directionalLight position={[0, 1.8, 6]} intensity={1.0} target={lightTarget} />
       <pointLight position={[-2.4, 2.0, -0.6]} color={ACCENT.cyan} intensity={10} distance={9} />
       <pointLight position={[2.4, 2.4, -1.0]} color={ACCENT.violet} intensity={12} distance={9} />
-      <Suspense fallback={null}>
-        <Avatar config={avatar} animate={animate} />
-      </Suspense>
-      <Stage animate={animate} />
+      <group ref={body}>
+        <Suspense fallback={null}>
+          <Avatar config={avatar} animate={animate} />
+          <ReadySignal />
+        </Suspense>
+      </group>
     </group>
   )
 }
 
-function LoadingBadge() {
-  const { active, progress } = useProgress()
-  if (!active) return null
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-10 flex justify-center">
-      <div className="rounded-full bg-black/60 px-3 py-1 font-mono text-xs uppercase tracking-widest text-cyan-200/80 ring-1 ring-cyan-300/20">
-        Initializing avatar · {Math.round(progress)}%
-      </div>
-    </div>
-  )
+/** Reports loading progress to the boot overlay, and "ready" once the avatar has actually rendered. */
+function BootProgress() {
+  const { progress } = useProgress()
+  useEffect(() => {
+    bootStore.set({ progress })
+  }, [progress])
+  return null
+}
+
+function ReadySignal() {
+  const frames = useRef(0)
+  useFrame(() => {
+    // A few frames in, shaders are compiled and the first-frame hitch is behind us
+    if (frames.current++ === 3) bootStore.set({ progress: 100, ready: true })
+  })
+  return null
 }
 
 /** The whole home page's 3D world: one fixed canvas behind the content, driven by scroll. */
@@ -220,13 +287,43 @@ export default function WorldScene({ active, reducedMotion }: { active: boolean;
   const container = useRef<HTMLDivElement>(null)
   useScenePointer(container)
   const [dpr, setDpr] = useState(1.5)
+  const [bloom, setBloom] = useState(true)
   const animate = !reducedMotion
+  const router = useRouter()
+
+  // Project links on the home page dive into their hologram screen before the case study opens
+  useEffect(() => {
+    if (!active) {
+      endFlight()
+      return
+    }
+    if (!animate) return
+    setFlightNavigator((slug) => router.push(`/projects/${slug}`))
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!link || (link.target && link.target !== '_self')) return
+      const url = new URL(link.href, window.location.href)
+      const match = url.origin === window.location.origin && url.pathname.match(/\/projects\/([^/]+)\/?$/)
+      if (!match) return
+      // Capture phase on window runs before Next's <Link> handler, so it can take over the navigation
+      if (startFlight(decodeURIComponent(match[1]))) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('click', onClick, true)
+    return () => {
+      window.removeEventListener('click', onClick, true)
+      setFlightNavigator(null)
+    }
+  }, [active, animate, router])
 
   return (
     <div
       ref={container}
       aria-hidden="true"
-      className="fixed inset-0 -z-10 transition-opacity duration-700"
+      className="world-layer fixed inset-0 -z-10 transition-opacity duration-700"
       style={{ opacity: active ? 1 : 0 }}
     >
       <Canvas
@@ -245,20 +342,27 @@ export default function WorldScene({ active, reducedMotion }: { active: boolean;
       >
         <color attach="background" args={['#000000']} />
         <PerformanceMonitor
-          onDecline={() => setDpr(1)}
+          onDecline={() => {
+            // Glow is the first thing to go on slower GPUs
+            setBloom(false)
+            setDpr(1)
+          }}
           onIncline={() => setDpr(Math.min(1.75, window.devicePixelRatio || 1))}
         />
         <TimelineDriver animate={animate} active={active} />
+        <BootProgress />
         <ambientLight intensity={0.55} />
         <StudioEnvironment />
         <StationRig animate={animate} />
+        <WalkerRig animate={animate} />
         <DeepNet animate={animate} />
+        <ProjectHolos animate={animate} />
         <SkillGalaxy animate={animate} />
         <Rail animate={animate} />
         <Dust animate={animate} />
         <Veil />
+        {bloom ? <Bloom /> : null}
       </Canvas>
-      <LoadingBadge />
     </div>
   )
 }

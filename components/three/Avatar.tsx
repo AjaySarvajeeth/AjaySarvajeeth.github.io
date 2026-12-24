@@ -5,6 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { isBootDone } from '@/components/boot/store'
 import type { AvatarConfig } from '@/data/avatar'
 import { applyHologram } from './holo'
 import { isUiTarget, scenePointer } from './pointer'
@@ -14,6 +15,9 @@ import { world } from './world'
 const HEAD_RE = /head(_?\d+)?$/i
 const NECK_RE = /neck(_?\d+)?$/i
 const INTRO_SECONDS = 1.8
+/** Ground speed (units/s) each in-place clip looks right at, at its natural playback rate */
+const WALK_SPEED = 1.45
+const RUN_SPEED = 3.9
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
 function findBone(root: THREE.Object3D, explicit: string | undefined, pattern: RegExp) {
@@ -82,11 +86,15 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
   const actions = useMemo(() => {
     const idle = findClip(animations, config.clips.idle, /idle/i)
     const wave = findClip(animations, config.clips.wave, /wave|greet|hello/i)
+    const walk = findClip(animations, config.clips.walk, /walk/i)
+    const run = findClip(animations, config.clips.run, /run/i)
     return {
       idle: idle ? mixer.clipAction(idle) : null,
-      wave: wave ? mixer.clipAction(wave) : null
+      wave: wave ? mixer.clipAction(wave) : null,
+      walk: walk ? mixer.clipAction(walk) : null,
+      run: run ? mixer.clipAction(run) : null
     }
-  }, [animations, mixer, config.clips.idle, config.clips.wave])
+  }, [animations, mixer, config.clips.idle, config.clips.wave, config.clips.walk, config.clips.run])
 
   const look = useMemo(() => {
     const neck = findBone(scene, config.bones?.neck, NECK_RE)
@@ -94,22 +102,21 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     return { neck: neck ? new LookBone(neck) : null, head: head ? new LookBone(head) : null }
   }, [scene, config.bones?.neck, config.bones?.head])
 
-  const state = useRef({ yaw: 0, pitch: 0, waving: false, intro: 0, vis: 0, armed: true })
+  const state = useRef({ yaw: 0, pitch: 0, waving: false, waveW: 0, phase: 0, intro: 0, vis: 0, armed: true })
   const holo = useMemo(() => applyHologram(scene), [scene])
   const root = useRef<THREE.Group>(null)
   const headNdc = useMemo(() => new THREE.Vector3(), [])
   const camera = useThree((s) => s.camera)
 
   const wave = useCallback(() => {
-    const { wave: waveAction, idle } = actions
+    const { wave: waveAction } = actions
     if (!waveAction || state.current.waving) return
     state.current.waving = true
-    sceneState.pulseAt = performance.now()
+    if (world.walker.pos.distanceTo(world.avatarAt) < 0.8) sceneState.pulseAt = performance.now()
     waveAction.reset()
     waveAction.setLoop(THREE.LoopOnce, 1)
     waveAction.clampWhenFinished = true
-    waveAction.fadeIn(0.3).play()
-    idle?.fadeOut(0.3)
+    waveAction.play()
   }, [actions])
 
   useEffect(() => {
@@ -118,16 +125,16 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
       // Animated skinned meshes can be culled by their bind-pose bounds
       if ((o as THREE.Mesh).isMesh) o.frustumCulled = false
     })
-    actions.idle?.reset().play()
+    // Locomotion clips play continuously; their weights are blended from the walker's speed each frame
+    for (const action of [actions.idle, actions.walk, actions.run]) action?.reset().play()
+    actions.walk?.setEffectiveTimeScale(0)
+    actions.run?.setEffectiveTimeScale(0)
     s.intro = animate ? 0 : 1
     s.vis = world.params.avatar
     if (animate && s.vis > 0.5) sceneState.pulseAt = performance.now()
 
     const onFinished = (e: { action: THREE.AnimationAction }) => {
-      if (e.action !== actions.wave) return
-      actions.idle?.reset().fadeIn(0.4).play()
-      actions.wave.fadeOut(0.4)
-      s.waving = false
+      if (e.action === actions.wave) s.waving = false
     }
     mixer.addEventListener('finished', onFinished)
 
@@ -145,29 +152,53 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     const h = config.height
     look.neck?.restore()
     look.head?.restore()
+
+    // idle → walk → run by ground speed; walk and run share one gait phase so blends don't stutter
+    const speed = animate ? world.walker.speed : 0
+    const idleW = 1 - THREE.MathUtils.smoothstep(speed, 0.12, 0.6)
+    const runW = THREE.MathUtils.smoothstep(speed, 2.1, 3.3)
+    const walkW = Math.max(0, 1 - idleW - runW)
+    s.waveW = animate ? THREE.MathUtils.damp(s.waveW, s.waving ? 1 : 0, 8, dt) : 0
+    const body = 1 - s.waveW
+    actions.idle?.setEffectiveWeight(idleW * body)
+    actions.walk?.setEffectiveWeight(walkW * body)
+    actions.run?.setEffectiveWeight(runW * body)
+    actions.wave?.setEffectiveWeight(s.waveW)
+    if (!s.waving && s.waveW < 0.01) actions.wave?.stop()
+    const { walk, run } = actions
+    if (walk && run && walkW + runW > 0.001) {
+      const walkRate = THREE.MathUtils.clamp(speed / WALK_SPEED, 0.55, 1.7) / walk.getClip().duration
+      const runRate = THREE.MathUtils.clamp(speed / RUN_SPEED, 0.7, 1.6) / run.getClip().duration
+      s.phase = (s.phase + dt * THREE.MathUtils.lerp(walkRate, runRate, runW / (walkW + runW))) % 1
+      walk.time = s.phase * walk.getClip().duration
+      run.time = s.phase * run.getClip().duration
+    }
     mixer.update(animate ? dt : 0)
 
     // Visibility follows the scroll timeline: dissolves leaving the hero, rebuilds at Contact
     const target = world.params.avatar
     s.vis = animate ? THREE.MathUtils.damp(s.vis, target, 5, dt) : target
-    s.intro = animate ? Math.min(1, s.intro + dt / INTRO_SECONDS) : 1
+    // The first materialize waits for the boot overlay so it isn't played behind it
+    s.intro = animate ? (isBootDone() ? Math.min(1, s.intro + dt / INTRO_SECONDS) : 0) : 1
     const reveal = animate ? Math.min(easeInOut(s.intro), s.vis) : target > 0.5 ? 1 : 0
     const edge = THREE.MathUtils.lerp(-0.1, h + 0.15, reveal)
-    holo.uReveal.value = edge
+    holo.uReveal.value = world.walker.pos.y + edge
     holo.uTime.value += dt
     if (root.current) root.current.visible = reveal > 0.002
     sceneState.edgeY = edge
-    sceneState.edgeActive = animate && edge > -0.05 && edge < h + 0.1
+    // The platform only reacts (beam, motes) when the avatar (de)materializes on it
+    const onPlatform = world.walker.pos.distanceTo(world.avatarAt) < 0.8
+    sceneState.edgeActive = animate && onPlatform && edge > -0.05 && edge < h + 0.1
 
     if (!animate || reveal < 0.002) return
     const pulse = Math.max(0, 1 - (performance.now() - sceneState.pulseAt) / 1200)
     holo.uRim.value = 0.45 + pulse * 0.9
 
-    // Wave every time the avatar finishes materializing (page load, arriving at Contact)
-    if (reveal > 0.985 && s.armed) {
+    // Wave whenever the avatar settles on a platform facing you (page load, arriving at Contact)
+    if (reveal > 0.985 && s.armed && world.walker.home) {
       s.armed = false
       wave()
-    } else if (reveal < 0.2) {
+    } else if (reveal < 0.2 || speed > 1) {
       s.armed = true
     }
 
@@ -175,8 +206,9 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     if (root.current) root.current.localToWorld(headNdc.set(0, h * 0.92, 0)).project(camera)
     const dx = THREE.MathUtils.clamp((scenePointer.x - headNdc.x) * 0.6, -0.8, 0.8)
     const dy = THREE.MathUtils.clamp((scenePointer.y - headNdc.y) * 0.5, -0.45, 0.45)
-    s.yaw = THREE.MathUtils.damp(s.yaw, dx, 4, dt)
-    s.pitch = THREE.MathUtils.damp(s.pitch, -dy, 4, dt)
+    // Only track the cursor while standing still; walking looks straight ahead
+    s.yaw = THREE.MathUtils.damp(s.yaw, dx * idleW, 4, dt)
+    s.pitch = THREE.MathUtils.damp(s.pitch, -dy * idleW, 4, dt)
     if (look.neck) look.neck.apply(s.yaw * 0.4, s.pitch * 0.4)
     if (look.head) {
       const share = look.neck ? 0.6 : 1
@@ -185,7 +217,7 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
   })
 
   const interactive = (e: ThreeEvent<PointerEvent | MouseEvent>) =>
-    !!actions.wave && world.params.avatar > 0.5 && !isUiTarget(e.nativeEvent)
+    !!actions.wave && world.params.avatar > 0.5 && world.walker.speed < 0.4 && !isUiTarget(e.nativeEvent)
 
   return (
     <group ref={root} rotation={[0, config.rotationY ?? 0, 0]}>

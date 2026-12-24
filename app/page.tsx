@@ -19,6 +19,7 @@ import { DecodeText } from '@/components/motion/DecodeText'
 import { Reveal } from '@/components/motion/Reveal'
 import { TiltCard } from '@/components/motion/TiltCard'
 import { ProjectCard } from '@/components/ProjectCard'
+import { ProjectHoverSync } from '@/components/projects/ProjectHoverSync'
 import { Section } from '@/components/Section'
 import { SkillsPanel } from '@/components/skills/SkillsPanel'
 import { profile } from '@/data/profile'
@@ -263,12 +264,21 @@ export default function Home() {
         title="Projects"
         subtitle="Agentic automation, applied ML and GenAI, built around real-world constraints: cost, observability and reliability."
       >
-        <div className="grid gap-5 md:grid-cols-2">
+        {/* The fixed 3D world projects the hologram screens into this strip */}
+        <div data-scene-slot="projects" className="relative -mt-2 mb-8 h-[300px] md:h-[380px]">
+          <SceneHint>
+            <span className="[@media(hover:none)]:hidden">hover a card · click the front screen to dive in</span>
+            <span className="hidden [@media(hover:none)]:inline">tap the front screen to dive in</span>
+          </SceneHint>
+        </div>
+        <div id="project-grid" className="grid scroll-mt-24 gap-5 md:grid-cols-2">
           {projects.map((p, i) => (
             <Reveal key={p.slug} variant="scan" delay={(i % 2) * 140} className="rounded-2xl">
-              <TiltCard className="h-full">
-                <ProjectCard project={p} />
-              </TiltCard>
+              <ProjectHoverSync index={i}>
+                <TiltCard className="h-full">
+                  <ProjectCard project={p} />
+                </TiltCard>
+              </ProjectHoverSync>
             </Reveal>
           ))}
         </div>
@@ -306,52 +316,60 @@ export default function Home() {
         title="Experience"
         subtitle="Six years at IBM and Kyndryl: from change and problem management, through BI and analytics, to shipping agentic AI for enterprise clients."
       >
-        <ol className="relative ml-2 space-y-6 border-l border-white/10 pl-6 md:ml-3 md:pl-10">
-          {profile.experience.map((job, i) => (
-            <li key={`${job.role}-${job.period}`} className="relative">
-              <span
-                aria-hidden="true"
-                className={`absolute -left-[31px] top-7 h-3 w-3 rounded-full ring-4 ring-black md:-left-[47px] ${
-                  job.current ? 'bg-cyan-300 shadow-[0_0_14px_rgba(34,211,238,0.9)]' : 'bg-white/30'
-                }`}
-              />
-              <Reveal variant="slide-right" delay={i * 60}>
-                <article className="glass rounded-2xl p-6 lg:grid lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 2xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 lg:block">
-                    <h3 className="text-lg font-semibold tracking-tight">
-                      {job.role}{' '}
-                      <span className="font-normal text-white/50 lg:block">
-                        <span className="lg:hidden">· </span>
-                        {job.company}
-                      </span>
-                    </h3>
-                    <p className="font-mono text-xs uppercase tracking-wider text-cyan-200/70 lg:mt-3">{job.period}</p>
-                  </div>
-                  <ul className="mt-4 space-y-2 text-sm text-white/70 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
-                    {job.highlights.map((h) => (
-                      <li key={h} className="flex gap-2">
-                        <span className="mt-[7px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300/60" />
-                        <span>{h}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {job.tags?.length ? (
-                    <div className="mt-4 flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2 lg:self-start">
-                      {job.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="rounded-full bg-white/5 px-3 py-1 text-xs text-white/70 ring-1 ring-white/10"
-                        >
-                          {t}
+        <div className="journey-grid xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:gap-10 2xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+          <ol className="relative ml-2 space-y-6 border-l border-white/10 pl-6 md:ml-3 md:pl-10">
+            {profile.experience.map((job, i) => (
+              <li key={`${job.role}-${job.period}`} className="relative">
+                <span
+                  aria-hidden="true"
+                  className={`absolute -left-[31px] top-7 h-3 w-3 rounded-full ring-4 ring-black md:-left-[47px] ${
+                    job.current ? 'bg-cyan-300 shadow-[0_0_14px_rgba(34,211,238,0.9)]' : 'bg-white/30'
+                  }`}
+                />
+                <Reveal variant="slide-right" delay={i * 60}>
+                  <article className="glass rounded-2xl p-6 lg:grid lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 2xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 lg:block">
+                      <h3 className="text-lg font-semibold tracking-tight">
+                        {job.role}{' '}
+                        <span className="font-normal text-white/50 lg:block">
+                          <span className="lg:hidden">· </span>
+                          {job.company}
                         </span>
-                      ))}
+                      </h3>
+                      <p className="font-mono text-xs uppercase tracking-wider text-cyan-200/70 lg:mt-3">{job.period}</p>
                     </div>
-                  ) : null}
-                </article>
-              </Reveal>
-            </li>
-          ))}
-        </ol>
+                    <ul className="mt-4 space-y-2 text-sm text-white/70 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
+                      {job.highlights.map((h) => (
+                        <li key={h} className="flex gap-2">
+                          <span className="mt-[7px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300/60" />
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {job.tags?.length ? (
+                      <div className="mt-4 flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2 lg:self-start">
+                        {job.tags.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-full bg-white/5 px-3 py-1 text-xs text-white/70 ring-1 ring-white/10"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </article>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+          {/* Wide screens: the avatar walks the timeline in this sticky stage (see world.ts "journey") */}
+          <div className="webgl-only relative hidden xl:block">
+            <div data-scene-slot="journey" className="sticky top-24 h-[calc(100svh-8rem)]">
+              <SceneHint>one gate per role · keep scrolling</SceneHint>
+            </div>
+          </div>
+        </div>
 
         <div className="mt-12">
           <Reveal variant="fade-up">

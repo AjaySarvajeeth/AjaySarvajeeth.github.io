@@ -7,15 +7,19 @@ import { createGlowPointsMaterial, syncPointScale } from './glowPoints'
 import { ACCENT, getGlowTexture } from './textures'
 import { world } from './world'
 
-const RAIL_X = -1.4
-const RAIL_Y = 0.55
+// The avatar walks this track from the Experience section to the Contact platform
+const RAIL_X = 0
+const RAIL_Y = 0.01
 const Z0 = -37
-const Z1 = -64
-/** One gate per role in the Experience section, newest first (the camera meets them in that order) */
-const GATES = [-42, -46.5, -51, -55.5]
+const Z1 = -64.6
+/** Gates are tall enough for the avatar to walk through */
+const GATE_Y = 0.95
+/** One gate per role in the Experience section, newest first: the avatar walks through them in step
+ * with the timeline (it covers z -44 → -53.4 while the timeline scrolls past its sticky stage) */
+const GATES = [-45.4, -47.8, -50.2, -52.6]
 const PACKETS = 14
 
-/** A glowing timeline track the camera follows through the Experience and Certifications sections. */
+/** A glowing timeline track the avatar walks, one gate per role, through Experience and Certifications. */
 export function Rail({ animate }: { animate: boolean }) {
   const gl = useThree((s) => s.gl)
   const group = useRef<THREE.Group>(null)
@@ -101,8 +105,22 @@ export function Rail({ animate }: { animate: boolean }) {
     const t = state.clock.elapsedTime
     railMat.opacity = 0.55 * level
     packetMat.uniforms.uOpacity.value = level
-    gateMats.forEach((m, i) => (m.opacity = (0.55 + 0.25 * Math.sin(t * 1.6 + i)) * level))
-    haloMats.forEach((m) => (m.opacity = 0.35 * level))
+    // Each gate flares as the avatar steps through it, then dissolves behind it (so the trailing
+    // camera never looks through a passed gate)
+    const wz = world.walker.pos.z
+    const gate = (z: number) => {
+      const passed = z - wz
+      const flare = Math.exp(-Math.pow(passed / 0.5, 2))
+      return { fade: 1 - THREE.MathUtils.smoothstep(passed, 0.2, 1.4), flare }
+    }
+    gateMats.forEach((m, i) => {
+      const g = gate(GATES[i])
+      m.opacity = ((0.55 + 0.25 * Math.sin(t * 1.6 + i)) * g.fade + g.flare * 0.6) * level
+    })
+    haloMats.forEach((m, i) => {
+      const g = gate(GATES[i])
+      m.opacity = (0.16 * g.fade + 0.3 * g.flare) * level
+    })
     if (!animate) return
     gates.current.forEach((gate, i) => gate && (gate.rotation.z = t * (i % 2 ? -0.4 : 0.4)))
     const pos = packets.getAttribute('position') as THREE.BufferAttribute
@@ -118,16 +136,16 @@ export function Rail({ animate }: { animate: boolean }) {
       <lineSegments geometry={railGeo} material={railMat} frustumCulled={false} />
       <points geometry={packets} material={packetMat} frustumCulled={false} />
       {GATES.map((z, i) => (
-        <group key={z} position={[RAIL_X, RAIL_Y, z]}>
+        <group key={z} position={[RAIL_X, GATE_Y, z]}>
           <mesh
             ref={(el) => {
               gates.current[i] = el
             }}
             material={gateMats[i]}
           >
-            <ringGeometry args={[0.46, 0.5, 6, 1]} />
+            <ringGeometry args={[1.12, 1.17, 6, 1]} />
           </mesh>
-          <sprite material={haloMats[i]} scale={[1.6, 1.6, 1]} />
+          <sprite material={haloMats[i]} scale={[2.6, 2.6, 1]} />
         </group>
       ))}
     </group>

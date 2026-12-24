@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import { BackgroundLayer } from '@/components/BackgroundLayer'
+import { BootOverlay } from '@/components/boot/BootOverlay'
 import { Navbar } from '@/components/Navbar'
 import { CursorGlow } from '@/components/motion/CursorGlow'
 import { ScrollProgress } from '@/components/motion/ScrollProgress'
@@ -39,14 +40,23 @@ export const metadata: Metadata = {
   }
 }
 
+// Runs before first paint: decides whether the boot overlay plays (first home visit this session,
+// motion allowed, WebGL available). Without JS the overlay stays hidden.
+const bootScript = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('boot'))return;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(!window.WebGLRenderingContext)return;if(!/^(\\/[^/]+)?\\/?$/.test(location.pathname))return;d.dataset.boot='on'}catch(e){}})()`
+
 export default function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${fontSans.variable} ${fontMono.variable}`}>
+    // data-boot / data-webgl / data-warp are set on <html> by scripts before and after hydration
+    <html lang="en" className={`${fontSans.variable} ${fontMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+      </head>
       <body className="min-h-screen bg-black text-white antialiased">
+        <BootOverlay />
         <SmoothScroll />
         <ScrollProgress />
         <BackgroundLayer />

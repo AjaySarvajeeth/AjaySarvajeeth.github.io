@@ -3,6 +3,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { isBootDone } from '@/components/boot/store'
 import { profile } from '@/data/profile'
 import { sceneState } from './sceneState'
 import { world } from './world'
@@ -32,7 +33,8 @@ varying vec3 vWorld;
 
 float grid(vec2 p, float cell) {
   vec2 q = p / cell;
-  vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q);
+  // fwidth can be 0 at grazing angles: guard it so no NaN reaches the HDR bloom buffer
+  vec2 g = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(1e-4));
   return 1.0 - min(min(g.x, g.y), 1.0);
 }
 
@@ -81,7 +83,7 @@ function GridFloor({ animate }: { animate: boolean }) {
     // The grid is drawn in world space, so recenter it on whichever station the platform is at
     u.uCenter.value.set(world.avatarAt.x, world.avatarAt.z)
     if (!animate) return
-    u.uPower.value = Math.min(1, u.uPower.value + Math.min(delta, 0.05) * 0.8)
+    if (isBootDone()) u.uPower.value = Math.min(1, u.uPower.value + Math.min(delta, 0.05) * 0.8)
     u.uPulseAge.value = pulseAge()
     // the grid slides toward the camera as the platform powers down
     u.uScroll.value = 1 - vis
@@ -132,7 +134,7 @@ function HudRings({ animate }: { animate: boolean }) {
     fades.current.forEach((f) => (f.material.opacity = f.base * vis))
     if (!animate) return
     const dt = Math.min(delta, 0.05)
-    power.current = Math.min(1, power.current + dt * 0.9)
+    if (isBootDone()) power.current = Math.min(1, power.current + dt * 0.9)
     const s = (0.55 + 0.45 * ease(power.current)) * (0.7 + 0.3 * vis)
     g.scale.set(s, s, s)
     if (outer.current) outer.current.rotation.z += dt * 0.12
@@ -206,7 +208,7 @@ varying vec3 vV;
 varying float vH;
 void main() {
   float edge = pow(1.0 - abs(dot(vN, vV)), 1.5) * 0.85 + 0.1;
-  float fade = pow(1.0 - vH, 1.6);
+  float fade = pow(max(1.0 - vH, 0.0), 1.6);
   float streaks = 0.7 + 0.3 * sin(vH * 42.0 - uTime * 5.0);
   gl_FragColor = vec4(uColor, edge * fade * streaks * uIntensity);
   #include <colorspace_fragment>

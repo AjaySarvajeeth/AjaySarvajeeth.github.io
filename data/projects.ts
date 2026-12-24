@@ -28,6 +28,24 @@ export type Project = {
     preview: string
     poster: string
   }
+  // What the 3D hologram screen shows when there is no video: a 16:10 image or a pipeline diagram
+  holo?: {
+    image?: string
+    pipeline?: string[]
+  }
+  // Animated agent graph on the case study page; `log` is the trace line printed when a step runs
+  flow?: {
+    lanes: Array<{
+      title: string
+      note?: string
+      steps: Array<{
+        label: string
+        detail: string
+        kind: 'user' | 'llm' | 'gate' | 'human' | 'tool' | 'report'
+        log: string
+      }>
+    }>
+  }
 }
 
 export const projects: Project[] = [
@@ -72,6 +90,65 @@ export const projects: Project[] = [
         ]
       }
     ],
+    flow: {
+      lanes: [
+        {
+          title: 'Understand',
+          steps: [
+            {
+              label: 'Chat request',
+              detail: '“Increase OS disk to 512GB on VM X in RG Y”',
+              kind: 'user',
+              log: 'POST /chat      "Increase OS disk to 512GB on VM X in RG Y"'
+            },
+            {
+              label: 'Extract',
+              detail: 'LLM turns the message into a structured request',
+              kind: 'llm',
+              log: 'llm.extract     vm=X  rg=Y  disk=os  size=512GB'
+            },
+            {
+              label: 'ASK',
+              detail: 'Python checks for missing details and asks before acting',
+              kind: 'gate',
+              log: 'graph.ask       all fields present → continue'
+            }
+          ]
+        },
+        {
+          title: 'Approve',
+          steps: [
+            {
+              label: 'CONFIRM',
+              detail: 'Shows the plan; nothing runs without an explicit yes',
+              kind: 'human',
+              log: 'graph.confirm   plan shown → user: "yes"'
+            }
+          ]
+        },
+        {
+          title: 'Execute',
+          note: 'Azure Functions · managed identity',
+          steps: [
+            { label: 'vm_deallocate', detail: 'Stops the VM so the disk can change', kind: 'tool', log: 'fn.vm_deallocate   OK' },
+            { label: 'disk_resize', detail: 'Grows the managed disk', kind: 'tool', log: 'fn.disk_resize     OK' },
+            { label: 'fs_expand_ntfs', detail: 'Expands the partition in the guest', kind: 'tool', log: 'fn.fs_expand_ntfs  OK' },
+            { label: 'validate_disk', detail: 'Confirms the new size from inside the VM', kind: 'tool', log: 'fn.validate_disk   OK  size=512GB' }
+          ]
+        },
+        {
+          title: 'Report',
+          steps: [
+            {
+              label: 'Summary',
+              detail: 'Step-by-step status, audit trail and an LLM-phrased summary',
+              kind: 'report',
+              log: 'audit.write     4/4 steps OK → summary sent'
+            }
+          ]
+        }
+      ]
+    },
     image: '/projects/azure-disk-resize-agent.png',
     video: {
       src: '/projects/azure-disk-resize-agent.mp4',
@@ -122,7 +199,8 @@ export const projects: Project[] = [
         ]
       }
     ],
-    image: '/projects/fraud-detection-xgboost.png'
+    image: '/projects/fraud-detection-xgboost.png',
+    holo: { image: '/projects/holo/fraud-detection-xgboost.jpg' }
   },
   {
     slug: 'offline-rag-llama',
@@ -166,7 +244,10 @@ export const projects: Project[] = [
         ]
       }
     ],
-    image: '/projects/offline-rag-llama.png'
+    image: '/projects/offline-rag-llama.png',
+    holo: {
+      pipeline: ['PDFs · tables · scans', 'Tesseract OCR', 'Sentence Transformers', 'FAISS', 'Local LLaMA', 'Cited answer']
+    }
   },
   {
     slug: 'bike-demand-linear-regression',

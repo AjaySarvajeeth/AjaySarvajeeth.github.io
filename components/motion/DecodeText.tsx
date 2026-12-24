@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { afterBoot } from '@/components/boot/store'
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>/[]{}=+*#%'
 
@@ -14,6 +15,7 @@ export function DecodeText({ text, delay = 0, className }: { text: string; delay
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let raf = 0
     let timer = 0
+    let cancelBoot = () => {}
 
     const run = () => {
       const start = performance.now()
@@ -43,13 +45,17 @@ export function DecodeText({ text, delay = 0, className }: { text: string; delay
       ([entry]) => {
         if (!entry.isIntersecting) return
         io.disconnect()
-        timer = window.setTimeout(run, delay)
+        // Above-the-fold text would otherwise decode behind the boot overlay
+        cancelBoot = afterBoot(() => {
+          timer = window.setTimeout(run, delay)
+        })
       },
       { threshold: 0.5 }
     )
     io.observe(el)
     return () => {
       io.disconnect()
+      cancelBoot()
       cancelAnimationFrame(raf)
       window.clearTimeout(timer)
       // Don't leave half-scrambled text behind if the effect is torn down mid-animation
