@@ -25,9 +25,9 @@ body::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E");
 }
 
-/* Gradient highlight for headings */
+/* Gradient highlight for headings (white → cyan → violet accent) */
 .gradient-text {
-  background: linear-gradient(90deg, rgba(255,255,255,0.95), rgba(255,255,255,0.55));
+  background: linear-gradient(90deg, #ffffff 0%, #cffafe 45%, #c4b5fd 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

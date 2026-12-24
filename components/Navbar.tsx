@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn'
 
 // Root-relative so the links also work from /projects/<slug> pages
 const nav = [
+  { label: 'About', href: '/#about' },
   { label: 'Projects', href: '/#projects' },
   { label: 'Stack', href: '/#stack' },
   { label: 'Certifications', href: '/#certifications' },
