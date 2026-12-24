@@ -4,11 +4,12 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/cn'
 
+// Root-relative so the links also work from /projects/<slug> pages
 const nav = [
-  { label: 'Projects', href: '#projects' },
-  { label: 'Stack', href: '#stack' },
-  { label: 'Certifications', href: '#certifications' },
-  { label: 'Contact', href: '#contact' }
+  { label: 'Projects', href: '/#projects' },
+  { label: 'Stack', href: '/#stack' },
+  { label: 'Certifications', href: '/#certifications' },
+  { label: 'Contact', href: '/#contact' }
 ]
 
 export function Navbar(props: { name: string }) {
@@ -29,7 +30,7 @@ export function Navbar(props: { name: string }) {
       )}
     >
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-        <Link href="#" className="group inline-flex items-center gap-2">
+        <Link href="/" className="group inline-flex items-center gap-2">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
             <span className="text-sm font-semibold">AI</span>
           </span>
@@ -58,7 +59,7 @@ export function Navbar(props: { name: string }) {
 
         <div className="md:hidden">
           <a
-            href="#projects"
+            href="/#projects"
             className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15"
           >
             Explore

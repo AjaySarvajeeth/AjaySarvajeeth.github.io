@@ -28,17 +28,19 @@ export function ProjectCard({ project }: { project: Project }) {
         </Link>
       </div>
 
-      {project.slug === 'azure-disk-resize-agent' ? (
+      {project.video ? (
         <div className="relative mt-4 overflow-hidden rounded-xl border border-white/10 bg-black/40">
           <video
-            className="h-40 w-full object-cover opacity-90 transition duration-500 group-hover:scale-[1.02]"
+            className="h-40 w-full object-cover object-top opacity-90 transition duration-500 group-hover:scale-[1.02]"
             autoPlay
             loop
             muted
             playsInline
             preload="metadata"
+            poster={project.video.poster}
+            aria-label={`${project.title} demo (sped up)`}
           >
-            <source src="/projects/azure-disk-resize-agent.mp4" type="video/mp4" />
+            <source src={project.video.preview} type="video/mp4" />
           </video>
         </div>
       ) : project.image ? (

@@ -17,6 +17,12 @@ export type Project = {
   }
   // Optional assets (put images into /public/projects/<slug>.png)
   image?: string
+  // Optional demo video: full version for the case study, short muted loop for the card
+  video?: {
+    src: string
+    preview: string
+    poster: string
+  }
 }
 
 export const projects: Project[] = [
@@ -61,7 +67,12 @@ export const projects: Project[] = [
         ]
       }
     ],
-    image: '/projects/azure-disk-resize-agent.png'
+    image: '/projects/azure-disk-resize-agent.png',
+    video: {
+      src: '/projects/azure-disk-resize-agent.mp4',
+      preview: '/projects/azure-disk-resize-agent-preview.mp4',
+      poster: '/projects/azure-disk-resize-agent-poster.jpg'
+    }
   },
   {
     slug: 'fraud-detection-xgboost',
@@ -138,7 +149,7 @@ export const projects: Project[] = [
         title: 'Query flow',
         bullets: [
           'Embed the user query -> retrieve top-k relevant chunks from FAISS.',
-          'Pass retrieved context into a local LLM (Phi-2) to generate a grounded answer.',
+          'Pass retrieved context into a local LLM (LLaMA) to generate a grounded answer.',
           'Streamlit UI shows chat history plus source document and page number.'
         ]
       },

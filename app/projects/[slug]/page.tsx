@@ -30,15 +30,16 @@ export default function ProjectPage({ params }: PageProps) {
       </h1>
       <p className="mt-2 text-white/70">{project.tagline}</p>
 
-      {project.slug === 'azure-disk-resize-agent' ? (
+      {project.video ? (
         <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
           <video
-            className="h-60 w-full object-cover"
+            className="max-h-[70vh] w-full bg-black object-contain"
             controls
             playsInline
             preload="metadata"
+            poster={project.video.poster}
           >
-            <source src="/projects/azure-disk-resize-agent.mp4" type="video/mp4" />
+            <source src={project.video.src} type="video/mp4" />
           </video>
         </div>
       ) : project.image ? (

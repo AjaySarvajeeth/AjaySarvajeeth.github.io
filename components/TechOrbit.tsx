@@ -24,12 +24,12 @@ export function TechOrbit() {
       {
         name: 'Gen AI & Agents',
         icon: Brain,
-        items: ['LangChain', 'LangGraph', 'RAG', 'Vector DB', 'LLMs', 'Evaluation', 'Embeddings', 'Indexing', 'Multi-Agent worklows']
+        items: ['LangChain', 'LangGraph', 'RAG', 'Vector DB', 'LLMs', 'Evaluation', 'Embeddings', 'Indexing', 'Multi-agent workflows']
       },
       {
         name: 'ML & DL',
         icon: Cpu,
-        items: ['Suprevised', 'Un-supervised', 'Scikit-Learn', 'NLP', 'Ensemble Methods', 'Neural Networks', 'TensorFlow']
+        items: ['Supervised', 'Unsupervised', 'Scikit-Learn', 'NLP', 'Ensemble Methods', 'Neural Networks', 'TensorFlow']
       },
       {
         name: 'Data',
