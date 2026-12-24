@@ -3,6 +3,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { sceneState } from './sceneState'
 import { ACCENT, getGlowTexture } from './textures'
 
 // A small MLP drawn behind the avatar; pulses travel layer to layer like a forward pass.
@@ -46,6 +47,7 @@ export function NeuralField({ animate }: { animate: boolean }) {
   const net = useMemo(buildNetwork, [])
   const glow = useMemo(getGlowTexture, [])
   const group = useRef<THREE.Group>(null)
+  const lineMaterial = useRef<THREE.LineBasicMaterial>(null)
 
   const baseColors = useMemo(() => {
     const cyan = new THREE.Color(ACCENT.cyan)
@@ -122,9 +124,14 @@ export function NeuralField({ animate }: { animate: boolean }) {
       if (group.current) group.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.15) * 0.05
     }
 
+    // Expand and fade out as the hero scrolls away
+    const fade = 1 - sceneState.scroll * 0.85
+    group.current?.scale.setScalar(1 + sceneState.scroll * 0.6)
+    if (lineMaterial.current) lineMaterial.current.opacity = 0.14 * fade
+
     const col = nodeGeo.getAttribute('color') as THREE.BufferAttribute
     for (let i = 0; i < act.length; i++) {
-      tmp.copy(baseColors[i]).multiplyScalar(0.45 + act[i] * 1.2)
+      tmp.copy(baseColors[i]).multiplyScalar((0.45 + act[i] * 1.2) * fade)
       col.setXYZ(i, tmp.r, tmp.g, tmp.b)
     }
     col.needsUpdate = true
@@ -134,6 +141,7 @@ export function NeuralField({ animate }: { animate: boolean }) {
     <group ref={group}>
       <lineSegments geometry={edgeGeo}>
         <lineBasicMaterial
+          ref={lineMaterial}
           vertexColors
           transparent
           opacity={0.14}

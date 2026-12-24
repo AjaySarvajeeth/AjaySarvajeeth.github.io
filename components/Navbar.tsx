@@ -26,13 +26,21 @@ export function Navbar(props: { name: string }) {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 border-b border-white/10 backdrop-blur',
-        scrolled ? 'bg-black/40' : 'bg-black/15'
+        'sticky top-0 z-50 border-b border-white/10 backdrop-blur transition-colors duration-500',
+        scrolled ? 'bg-black/50' : 'bg-black/15'
       )}
     >
+      {/* Glowing scan line that appears once the page is scrolled */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-cyan-300/70 to-transparent transition-opacity duration-700',
+          scrolled ? 'opacity-100' : 'opacity-0'
+        )}
+      />
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
         <Link href="/" className="group inline-flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15 transition group-hover:ring-cyan-300/50 group-hover:shadow-[0_0_16px_rgba(34,211,238,0.35)]">
             <span className="text-sm font-semibold">AI</span>
           </span>
           <span className="text-sm font-medium tracking-tight text-white/90 group-hover:text-white">
@@ -45,14 +53,14 @@ export function Navbar(props: { name: string }) {
             <a
               key={item.href}
               href={item.href}
-              className="text-sm text-white/70 transition hover:text-white"
+              className="relative text-sm text-white/70 transition hover:text-white after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gradient-to-r after:from-cyan-300 after:to-violet-300 after:transition-transform after:duration-300 hover:after:scale-x-100"
             >
               {item.label}
             </a>
           ))}
           <a
             href="/resume.pdf"
-            className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15"
+            className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15 hover:ring-cyan-300/40 hover:shadow-[0_0_18px_-4px_rgba(34,211,238,0.6)]"
           >
             Download resume
           </a>

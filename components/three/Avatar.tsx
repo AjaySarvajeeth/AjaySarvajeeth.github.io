@@ -5,10 +5,14 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { AvatarConfig } from '@/data/avatar'
+import { applyHologram } from './holo'
 import { scenePointer } from './pointer'
+import { sceneState } from './sceneState'
 
 const HEAD_RE = /head(_?\d+)?$/i
 const NECK_RE = /neck(_?\d+)?$/i
+const INTRO_SECONDS = 1.8
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
 function findBone(root: THREE.Object3D, explicit: string | undefined, pattern: RegExp) {
   let found: THREE.Object3D | null = null
@@ -88,7 +92,8 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     return { neck: neck ? new LookBone(neck) : null, head: head ? new LookBone(head) : null }
   }, [scene, config.bones?.neck, config.bones?.head])
 
-  const state = useRef({ yaw: 0, pitch: 0, waving: false })
+  const state = useRef({ yaw: 0, pitch: 0, waving: false, intro: 0 })
+  const holo = useMemo(() => applyHologram(scene), [scene])
   const root = useRef<THREE.Group>(null)
   const headNdc = useMemo(() => new THREE.Vector3(), [])
   const camera = useThree((s) => s.camera)
@@ -97,6 +102,7 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     const { wave: waveAction, idle } = actions
     if (!waveAction || state.current.waving) return
     state.current.waving = true
+    sceneState.pulseAt = performance.now()
     waveAction.reset()
     waveAction.setLoop(THREE.LoopOnce, 1)
     waveAction.clampWhenFinished = true
@@ -111,6 +117,8 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
       if ((o as THREE.Mesh).isMesh) o.frustumCulled = false
     })
     actions.idle?.reset().play()
+    s.intro = animate ? 0 : 1
+    if (animate) sceneState.pulseAt = performance.now()
 
     const onFinished = (e: { action: THREE.AnimationAction }) => {
       if (e.action !== actions.wave) return
@@ -119,13 +127,15 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
       s.waving = false
     }
     mixer.addEventListener('finished', onFinished)
-    const intro = animate ? window.setTimeout(wave, 900) : undefined
+    // Wave once the materialize sweep has finished
+    const intro = animate ? window.setTimeout(wave, INTRO_SECONDS * 1000 + 250) : undefined
 
     return () => {
       window.clearTimeout(intro)
       mixer.removeEventListener('finished', onFinished)
       mixer.stopAllAction()
       s.waving = false
+      sceneState.edgeActive = false
     }
   }, [scene, mixer, actions, animate, wave])
 
@@ -134,11 +144,27 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     look.neck?.restore()
     look.head?.restore()
     mixer.update(animate ? dt : 0)
-    if (!animate) return
+    if (!animate) {
+      holo.uReveal.value = 99
+      return
+    }
 
     const s = state.current
+    const h = config.height
+    // Materialize bottom → top on load; dissolve top → bottom as the hero scrolls away
+    s.intro = Math.min(1, s.intro + dt / INTRO_SECONDS)
+    const introY = THREE.MathUtils.lerp(-0.1, h + 0.15, easeInOut(s.intro))
+    const outY = THREE.MathUtils.lerp(h + 0.15, -0.1, THREE.MathUtils.smoothstep(sceneState.scroll, 0.1, 0.6))
+    const edge = Math.min(introY, outY)
+    holo.uReveal.value = edge
+    holo.uTime.value += dt
+    sceneState.edgeY = edge
+    sceneState.edgeActive = edge > -0.05 && edge < h + 0.1
+    const pulse = Math.max(0, 1 - (performance.now() - sceneState.pulseAt) / 1200)
+    holo.uRim.value = 0.45 + pulse * 0.9
+
     // Aim from where the head actually is on screen, so layout/lens shift doesn't skew tracking
-    if (root.current) root.current.localToWorld(headNdc.set(0, config.height * 0.92, 0)).project(camera)
+    if (root.current) root.current.localToWorld(headNdc.set(0, h * 0.92, 0)).project(camera)
     const dx = THREE.MathUtils.clamp((scenePointer.x - headNdc.x) * 0.6, -0.8, 0.8)
     const dy = THREE.MathUtils.clamp((scenePointer.y - headNdc.y) * 0.5, -0.45, 0.45)
     s.yaw = THREE.MathUtils.damp(s.yaw, dx, 4, dt)

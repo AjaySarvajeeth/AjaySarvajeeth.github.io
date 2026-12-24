@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { projects } from '@/data/projects'
+import { Reveal } from '@/components/motion/Reveal'
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }))
@@ -18,7 +19,7 @@ export default function ProjectPage({ params }: PageProps) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-16">
+    <main className="mx-auto w-full max-w-4xl overflow-x-clip px-6 py-16">
       <Link href="/#projects" className="text-sm text-white/70 hover:text-white">
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true">←</span> Back to projects
@@ -116,24 +117,23 @@ export default function ProjectPage({ params }: PageProps) {
       <div className="mt-10 grid gap-6">
         {project.caseStudy?.length ? (
           <div className="grid gap-6">
-            {project.caseStudy.map((sec) => (
-              <section
-                key={sec.title}
-                className="rounded-2xl border border-white/10 bg-white/5 p-6"
-              >
-                <h2 className="text-base font-semibold">{sec.title}</h2>
-                {sec.body ? <p className="mt-2 text-sm text-white/70">{sec.body}</p> : null}
-                {sec.bullets?.length ? (
-                  <ul className="mt-4 space-y-2 text-sm text-white/70">
-                    {sec.bullets.map((x) => (
-                      <li key={x} className="flex gap-2">
-                        <span className="mt-1 inline-block h-2 w-2 rounded-full bg-white/40" />
-                        <span>{x}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </section>
+            {project.caseStudy.map((sec, i) => (
+              <Reveal key={sec.title} variant={i % 2 ? 'slide-left' : 'slide-right'} delay={60}>
+                <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
+                  <h2 className="text-base font-semibold">{sec.title}</h2>
+                  {sec.body ? <p className="mt-2 text-sm text-white/70">{sec.body}</p> : null}
+                  {sec.bullets?.length ? (
+                    <ul className="mt-4 space-y-2 text-sm text-white/70">
+                      {sec.bullets.map((x) => (
+                        <li key={x} className="flex gap-2">
+                          <span className="mt-1 inline-block h-2 w-2 rounded-full bg-white/40" />
+                          <span>{x}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </section>
+              </Reveal>
             ))}
           </div>
         ) : null}
