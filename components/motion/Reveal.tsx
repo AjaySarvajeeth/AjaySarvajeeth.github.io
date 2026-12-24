@@ -39,7 +39,12 @@ export function Reveal({
       { rootMargin: '0px 0px -12% 0px' }
     )
     io.observe(el)
-    return () => io.disconnect()
+    return () => {
+      io.disconnect()
+      // The effect can re-run after the page has scrolled (React Strict Mode in dev, or returning
+      // to /#projects); never leave an element hidden without an observer that would reveal it.
+      if (el.dataset.revealState === 'hidden') delete el.dataset.revealState
+    }
   }, [])
 
   return (

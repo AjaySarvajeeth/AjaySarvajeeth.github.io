@@ -52,6 +52,8 @@ export function DecodeText({ text, delay = 0, className }: { text: string; delay
       io.disconnect()
       cancelAnimationFrame(raf)
       window.clearTimeout(timer)
+      // Don't leave half-scrambled text behind if the effect is torn down mid-animation
+      setOutput(text)
     }
   }, [text, delay])
 
