@@ -128,6 +128,6 @@ export const profile: Profile = {
     { name: 'Professional Cloud Architect', issuer: 'Google Cloud' },
     { name: 'Power BI Data Analyst Associate', issuer: 'Microsoft' },
     { name: 'Cloud Practitioner', issuer: 'AWS' },
-    { name: 'ITIL 4 Foundation', issuer: 'AXELOS / PeopleCert' }
+    { name: 'ITIL 4 Foundation', issuer: 'PeopleCert' }
   ]
 }
