@@ -3,6 +3,7 @@ export type Profile = {
   shortName: string
   role: string
   location: string
+  timezone: string
   headline: string
   summary: string
   email: string
@@ -43,6 +44,7 @@ export const profile: Profile = {
   shortName: 'Ajay',
   role: 'AI/ML Engineer',
   location: 'Bengaluru, India',
+  timezone: 'IST (UTC+5:30)',
   headline:
     'Forward Deployed Engineer shipping production-grade agentic AI, LLM and ML systems for enterprise clients, from discovery and solution design to deployment on GCP, Azure and AWS.',
   summary:
@@ -119,8 +121,7 @@ export const profile: Profile = {
   ],
   education: [
     { degree: 'Post-Graduate, Data Science & AI', school: 'IIIT Bangalore', period: '2024 – 2025' },
-    { degree: 'Master of Computer Applications', school: 'New Horizon College of Engineering', period: '2018 – 2020' },
-    { degree: 'B.Sc. Computer Science', school: 'Vijaya College', period: '2014 – 2018' }
+    { degree: 'Master of Computer Applications', school: 'New Horizon College of Engineering', period: '2018 – 2020' }
   ],
   certifications: [
     { name: 'FDE Specialization: Innovation at Scale – Agentic AI (L200)', issuer: 'Kyndryl' },

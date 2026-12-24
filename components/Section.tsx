@@ -14,7 +14,7 @@ export function Section(props: {
 }) {
   return (
     <section id={props.id} className={cn('scroll-mt-24 py-16 md:py-24', props.className)}>
-      <div className="mx-auto w-full max-w-6xl px-6">
+      <div className="site-container">
         <div className="mb-10">
           {props.index ? (
             <Reveal variant="fade-up">
@@ -23,7 +23,7 @@ export function Section(props: {
               </p>
             </Reveal>
           ) : null}
-          <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tight md:text-4xl">
+          <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tight md:text-4xl 2xl:text-5xl">
             <DecodeText text={props.title} />
           </h2>
           <Reveal variant="line" delay={150}>
@@ -31,7 +31,7 @@ export function Section(props: {
           </Reveal>
           {props.subtitle ? (
             <Reveal variant="fade-up" delay={200}>
-              <p className="mt-4 max-w-3xl text-pretty text-sm text-white/70 md:text-base">
+              <p className="mt-4 max-w-3xl text-pretty text-sm text-white/70 md:text-base 2xl:max-w-4xl 2xl:text-lg">
                 {props.subtitle}
               </p>
             </Reveal>

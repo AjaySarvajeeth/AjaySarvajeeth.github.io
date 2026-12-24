@@ -6,6 +6,13 @@
   color-scheme: dark;
 }
 
+/* Page width shared by the navbar, sections and footer: comfortable on laptops, wider on big monitors */
+@layer components {
+  .site-container {
+    @apply mx-auto w-full max-w-6xl px-6 xl:max-w-7xl 2xl:max-w-[96rem] 2xl:px-10;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;

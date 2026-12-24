@@ -19,7 +19,7 @@ export default function ProjectPage({ params }: PageProps) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl overflow-x-clip px-6 py-16">
+    <main className="mx-auto w-full max-w-4xl overflow-x-clip px-6 py-16 2xl:max-w-5xl">
       <Link href="/#projects" className="text-sm text-white/70 hover:text-white">
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true">←</span> Back to projects

@@ -55,6 +55,8 @@ const SIGNATURE_WORK = [
 const buttonClass =
   'inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15 hover:ring-cyan-300/40'
 
+const currentJob = profile.experience.find((job) => job.current)
+
 /** Shown in the hero slot only when WebGL is unavailable (see globals.css). */
 function HeroFallback() {
   const initials = profile.name
@@ -152,7 +154,7 @@ export default function Home() {
     <main className="overflow-x-clip">
       {/* HERO */}
       <section className="relative">
-        <div className="mx-auto grid w-full max-w-6xl px-6 md:min-h-[calc(100svh-4.5rem)] md:grid-cols-2 md:items-center">
+        <div className="site-container grid md:min-h-[calc(100svh-4.5rem)] md:grid-cols-2 md:items-center">
           <div className="relative z-10 pt-12 md:py-20">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-xs text-white/70 ring-1 ring-white/10 backdrop-blur motion-safe:animate-fade-up">
               <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -165,14 +167,14 @@ export default function Home() {
             </p>
 
             <h1
-              className="mt-5 text-balance text-4xl font-semibold tracking-tight motion-safe:animate-fade-up md:text-6xl"
+              className="mt-5 text-balance text-4xl font-semibold tracking-tight motion-safe:animate-fade-up md:text-6xl 2xl:text-7xl"
               style={{ animationDelay: '80ms' }}
             >
-              <span className="block text-lg font-medium text-white/55 md:text-xl">Hi, I&apos;m</span>
+              <span className="block text-lg font-medium text-white/55 md:text-xl 2xl:text-2xl">Hi, I&apos;m</span>
               <DecodeText text={profile.name} delay={350} className="gradient-text" />
             </h1>
             <p
-              className="mt-5 max-w-xl text-pretty text-base text-white/70 motion-safe:animate-fade-up md:text-lg"
+              className="mt-5 max-w-xl text-pretty text-base text-white/70 motion-safe:animate-fade-up md:text-lg 2xl:max-w-2xl 2xl:text-xl"
               style={{ animationDelay: '160ms' }}
             >
               {profile.headline}
@@ -227,15 +229,19 @@ export default function Home() {
           </div>
         </div>
 
-        <a
-          href="#about"
-          className="absolute bottom-6 left-[max(1.5rem,calc(50%-34.5rem))] hidden items-center gap-3 font-mono text-[10px] uppercase tracking-[0.35em] text-white/40 transition hover:text-cyan-200 md:flex"
-        >
-          <span className="relative h-8 w-px overflow-hidden bg-white/15" aria-hidden="true">
-            <span className="scroll-cue-dot absolute left-0 top-0 h-2 w-px bg-cyan-300" />
-          </span>
-          Scroll
-        </a>
+        <div className="pointer-events-none absolute inset-x-0 bottom-6 hidden md:block">
+          <div className="site-container">
+            <a
+              href="#about"
+              className="pointer-events-auto inline-flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.35em] text-white/40 transition hover:text-cyan-200"
+            >
+              <span className="relative h-8 w-px overflow-hidden bg-white/15" aria-hidden="true">
+                <span className="scroll-cue-dot absolute left-0 top-0 h-2 w-px bg-cyan-300" />
+              </span>
+              Scroll
+            </a>
+          </div>
+        </div>
       </section>
 
       {/* ABOUT */}
@@ -284,7 +290,7 @@ export default function Home() {
         subtitle="The tools I reach for, mapped as a galaxy: six clusters from agent frameworks to the cloud they run on."
       >
         <div className="grid gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-center">
-          <div data-scene-slot="skills" className="relative h-[360px] md:order-last md:h-[540px]">
+          <div data-scene-slot="skills" className="relative h-[360px] md:order-last md:h-[max(540px,50vh)]">
             <SceneHint>hover a node · click to pin a cluster</SceneHint>
           </div>
           <Reveal variant="blur-in">
@@ -310,14 +316,18 @@ export default function Home() {
                 }`}
               />
               <Reveal variant="slide-right" delay={i * 60}>
-                <article className="glass rounded-2xl p-6">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <article className="glass rounded-2xl p-6 lg:grid lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 2xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 lg:block">
                     <h3 className="text-lg font-semibold tracking-tight">
-                      {job.role} <span className="font-normal text-white/50">· {job.company}</span>
+                      {job.role}{' '}
+                      <span className="font-normal text-white/50 lg:block">
+                        <span className="lg:hidden">· </span>
+                        {job.company}
+                      </span>
                     </h3>
-                    <p className="font-mono text-xs uppercase tracking-wider text-cyan-200/70">{job.period}</p>
+                    <p className="font-mono text-xs uppercase tracking-wider text-cyan-200/70 lg:mt-3">{job.period}</p>
                   </div>
-                  <ul className="mt-4 space-y-2 text-sm text-white/70">
+                  <ul className="mt-4 space-y-2 text-sm text-white/70 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
                     {job.highlights.map((h) => (
                       <li key={h} className="flex gap-2">
                         <span className="mt-[7px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300/60" />
@@ -326,7 +336,7 @@ export default function Home() {
                     ))}
                   </ul>
                   {job.tags?.length ? (
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-4 flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2 lg:self-start">
                       {job.tags.map((t) => (
                         <span
                           key={t}
@@ -349,7 +359,7 @@ export default function Home() {
               <GraduationCap className="h-4 w-4 text-cyan-300" aria-hidden="true" /> Education
             </p>
           </Reveal>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
             {profile.education.map((ed, i) => (
               <Reveal key={ed.degree} variant="wipe" delay={i * 110}>
                 <div className="glass h-full rounded-2xl p-5">
@@ -370,7 +380,7 @@ export default function Home() {
         title="Certifications"
         subtitle="Breadth across agentic AI, cloud architecture, analytics and service management."
       >
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {profile.certifications.map((c, i) => (
             <Reveal key={c.name} variant="wipe" delay={i * 110}>
               <div className="glass relative flex h-full items-center gap-4 overflow-hidden rounded-2xl p-5 transition hover:border-cyan-300/30">
@@ -417,10 +427,20 @@ export default function Home() {
                   Resume <ArrowUpRight className="h-4 w-4" />
                 </a>
               </div>
-              <div className="mt-6 rounded-xl border border-white/10 bg-black/30 p-4 text-xs text-white/60">
-                <p className="font-mono uppercase tracking-wider text-cyan-200/70">TL;DR</p>
-                <p className="mt-2">{profile.headline}</p>
-              </div>
+              <dl className="mt-6 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 rounded-xl border border-white/10 bg-black/30 p-4 text-xs">
+                {currentJob ? (
+                  <>
+                    <dt className="font-mono uppercase tracking-wider text-cyan-200/70">Currently</dt>
+                    <dd className="text-white/70">
+                      {currentJob.role} · {currentJob.company}
+                    </dd>
+                  </>
+                ) : null}
+                <dt className="font-mono uppercase tracking-wider text-cyan-200/70">Based in</dt>
+                <dd className="text-white/70">{profile.location}</dd>
+                <dt className="font-mono uppercase tracking-wider text-cyan-200/70">Timezone</dt>
+                <dd className="text-white/70">{profile.timezone}</dd>
+              </dl>
             </div>
           </Reveal>
           <div data-scene-slot="contact" className="h-[420px] md:h-[520px]" />

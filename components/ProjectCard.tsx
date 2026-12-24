@@ -21,7 +21,7 @@ export function ProjectCard({ project }: { project: Project }) {
         </div>
         <Link
           href={`/projects/${project.slug}`}
-          className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-3 py-2 text-xs text-white/90 ring-1 ring-white/15 transition hover:bg-white/15"
+          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white/10 px-3 py-2 text-xs text-white/90 ring-1 ring-white/15 transition hover:bg-white/15"
           aria-label={`Open ${project.title}`}
         >
           Case study <ArrowUpRight className="h-4 w-4" />
@@ -31,7 +31,7 @@ export function ProjectCard({ project }: { project: Project }) {
       {project.video ? (
         <div className="relative mt-4 overflow-hidden rounded-xl border border-white/10 bg-black/40">
           <video
-            className="h-40 w-full object-cover object-top opacity-90 transition duration-500 group-hover:scale-[1.02]"
+            className="h-40 w-full object-cover object-top opacity-90 transition duration-500 group-hover:scale-[1.02] 2xl:h-48"
             autoPlay
             loop
             muted
@@ -44,7 +44,7 @@ export function ProjectCard({ project }: { project: Project }) {
           </video>
         </div>
       ) : project.highlight ? (
-        <div className="hud-grid relative mt-4 flex h-40 flex-col items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
+        <div className="hud-grid relative mt-4 flex h-40 flex-col items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40 2xl:h-48">
           <p className="gradient-text font-mono text-4xl font-semibold tracking-tight">{project.highlight.value}</p>
           <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.25em] text-white/50">
             {project.highlight.label}
@@ -57,7 +57,7 @@ export function ProjectCard({ project }: { project: Project }) {
             src={project.image}
             alt={project.title}
             loading="lazy"
-            className="h-40 w-full object-contain bg-black/30 opacity-95"
+            className="h-40 w-full object-contain bg-black/30 opacity-95 2xl:h-48"
           />
         </div>
       ) : null}

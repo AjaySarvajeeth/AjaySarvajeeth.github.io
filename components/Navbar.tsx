@@ -38,7 +38,7 @@ export function Navbar(props: { name: string }) {
           scrolled ? 'opacity-100' : 'opacity-0'
         )}
       />
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
+      <div className="site-container flex items-center justify-between py-4">
         <Link href="/" className="group inline-flex items-center gap-2">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15 transition group-hover:ring-cyan-300/50 group-hover:shadow-[0_0_16px_rgba(34,211,238,0.35)]">
             <span className="text-sm font-semibold">AI</span>
