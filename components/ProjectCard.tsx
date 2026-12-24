@@ -4,7 +4,7 @@ import { ArrowUpRight } from 'lucide-react'
 
 export function ProjectCard({ project }: { project: Project }) {
   return (
-    <div className="group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] transition hover:border-cyan-300/25 hover:bg-white/7">
+    <div className="glass group relative h-full overflow-hidden rounded-2xl p-5 transition hover:border-cyan-300/25">
       <div className="pointer-events-none absolute inset-0 opacity-0 transition group-hover:opacity-100">
         <div className="absolute -left-32 -top-32 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
         <div className="absolute -bottom-32 -right-32 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
@@ -42,6 +42,13 @@ export function ProjectCard({ project }: { project: Project }) {
           >
             <source src={project.video.preview} type="video/mp4" />
           </video>
+        </div>
+      ) : project.highlight ? (
+        <div className="hud-grid relative mt-4 flex h-40 flex-col items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
+          <p className="gradient-text font-mono text-4xl font-semibold tracking-tight">{project.highlight.value}</p>
+          <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.25em] text-white/50">
+            {project.highlight.label}
+          </p>
         </div>
       ) : project.image ? (
         <div className="relative mt-4 overflow-hidden rounded-xl border border-white/10 bg-black/40">

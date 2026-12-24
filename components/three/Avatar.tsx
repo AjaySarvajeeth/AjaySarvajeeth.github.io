@@ -2,12 +2,14 @@
 
 import { useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
+import type { ThreeEvent } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { AvatarConfig } from '@/data/avatar'
 import { applyHologram } from './holo'
-import { scenePointer } from './pointer'
+import { isUiTarget, scenePointer } from './pointer'
 import { sceneState } from './sceneState'
+import { world } from './world'
 
 const HEAD_RE = /head(_?\d+)?$/i
 const NECK_RE = /neck(_?\d+)?$/i
@@ -92,7 +94,7 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     return { neck: neck ? new LookBone(neck) : null, head: head ? new LookBone(head) : null }
   }, [scene, config.bones?.neck, config.bones?.head])
 
-  const state = useRef({ yaw: 0, pitch: 0, waving: false, intro: 0 })
+  const state = useRef({ yaw: 0, pitch: 0, waving: false, intro: 0, vis: 0, armed: true })
   const holo = useMemo(() => applyHologram(scene), [scene])
   const root = useRef<THREE.Group>(null)
   const headNdc = useMemo(() => new THREE.Vector3(), [])
@@ -118,7 +120,8 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     })
     actions.idle?.reset().play()
     s.intro = animate ? 0 : 1
-    if (animate) sceneState.pulseAt = performance.now()
+    s.vis = world.params.avatar
+    if (animate && s.vis > 0.5) sceneState.pulseAt = performance.now()
 
     const onFinished = (e: { action: THREE.AnimationAction }) => {
       if (e.action !== actions.wave) return
@@ -127,41 +130,46 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
       s.waving = false
     }
     mixer.addEventListener('finished', onFinished)
-    // Wave once the materialize sweep has finished
-    const intro = animate ? window.setTimeout(wave, INTRO_SECONDS * 1000 + 250) : undefined
 
     return () => {
-      window.clearTimeout(intro)
       mixer.removeEventListener('finished', onFinished)
       mixer.stopAllAction()
       s.waving = false
       sceneState.edgeActive = false
     }
-  }, [scene, mixer, actions, animate, wave])
+  }, [scene, mixer, actions, animate])
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
+    const s = state.current
+    const h = config.height
     look.neck?.restore()
     look.head?.restore()
     mixer.update(animate ? dt : 0)
-    if (!animate) {
-      holo.uReveal.value = 99
-      return
-    }
 
-    const s = state.current
-    const h = config.height
-    // Materialize bottom → top on load; dissolve top → bottom as the hero scrolls away
-    s.intro = Math.min(1, s.intro + dt / INTRO_SECONDS)
-    const introY = THREE.MathUtils.lerp(-0.1, h + 0.15, easeInOut(s.intro))
-    const outY = THREE.MathUtils.lerp(h + 0.15, -0.1, THREE.MathUtils.smoothstep(sceneState.scroll, 0.1, 0.6))
-    const edge = Math.min(introY, outY)
+    // Visibility follows the scroll timeline: dissolves leaving the hero, rebuilds at Contact
+    const target = world.params.avatar
+    s.vis = animate ? THREE.MathUtils.damp(s.vis, target, 5, dt) : target
+    s.intro = animate ? Math.min(1, s.intro + dt / INTRO_SECONDS) : 1
+    const reveal = animate ? Math.min(easeInOut(s.intro), s.vis) : target > 0.5 ? 1 : 0
+    const edge = THREE.MathUtils.lerp(-0.1, h + 0.15, reveal)
     holo.uReveal.value = edge
     holo.uTime.value += dt
+    if (root.current) root.current.visible = reveal > 0.002
     sceneState.edgeY = edge
-    sceneState.edgeActive = edge > -0.05 && edge < h + 0.1
+    sceneState.edgeActive = animate && edge > -0.05 && edge < h + 0.1
+
+    if (!animate || reveal < 0.002) return
     const pulse = Math.max(0, 1 - (performance.now() - sceneState.pulseAt) / 1200)
     holo.uRim.value = 0.45 + pulse * 0.9
+
+    // Wave every time the avatar finishes materializing (page load, arriving at Contact)
+    if (reveal > 0.985 && s.armed) {
+      s.armed = false
+      wave()
+    } else if (reveal < 0.2) {
+      s.armed = true
+    }
 
     // Aim from where the head actually is on screen, so layout/lens shift doesn't skew tracking
     if (root.current) root.current.localToWorld(headNdc.set(0, h * 0.92, 0)).project(camera)
@@ -176,9 +184,8 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     }
   })
 
-  const setCursor = (c: string) => () => {
-    if (actions.wave) document.body.style.cursor = c
-  }
+  const interactive = (e: ThreeEvent<PointerEvent | MouseEvent>) =>
+    !!actions.wave && world.params.avatar > 0.5 && !isUiTarget(e.nativeEvent)
 
   return (
     <group ref={root} rotation={[0, config.rotationY ?? 0, 0]}>
@@ -189,9 +196,17 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
       <mesh
         visible={false}
         position={[0, config.height / 2, 0]}
-        onClick={wave}
-        onPointerOver={setCursor('pointer')}
-        onPointerOut={setCursor('')}
+        onClick={(e) => {
+          if (!interactive(e)) return
+          e.stopPropagation()
+          wave()
+        }}
+        onPointerOver={(e) => {
+          if (interactive(e)) document.body.style.cursor = 'pointer'
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = ''
+        }}
       >
         <capsuleGeometry args={[config.height * 0.2, config.height * 0.6, 4, 8]} />
       </mesh>

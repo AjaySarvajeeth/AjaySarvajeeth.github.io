@@ -40,7 +40,9 @@ export function CursorGlow() {
         pos.y = target.y
         el.style.opacity = '1'
       }
-      el.dataset.active = String(!!(e.target as Element | null)?.closest?.(INTERACTIVE))
+      el.dataset.active = String(
+        !!(e.target as Element | null)?.closest?.(INTERACTIVE) || document.body.style.cursor === 'pointer'
+      )
       if (!raf) raf = requestAnimationFrame(step)
     }
     const onLeave = () => {
@@ -61,7 +63,7 @@ export function CursorGlow() {
     <div
       ref={ring}
       aria-hidden="true"
-      className="pointer-events-none fixed left-0 top-0 z-[80] h-8 w-8 rounded-full border border-cyan-300/50 opacity-0 shadow-[0_0_18px_rgba(34,211,238,0.35)] transition-[width,height,opacity,background-color,border-color] duration-300 data-[active=true]:h-12 data-[active=true]:w-12 data-[active=true]:border-cyan-200/80 data-[active=true]:bg-cyan-300/10"
+      className="pointer-events-none fixed left-0 top-0 z-[80] h-5 w-5 rounded-full border border-cyan-300/60 opacity-0 shadow-[0_0_10px_rgba(34,211,238,0.35)] transition-[width,height,opacity,background-color,border-color] duration-300 data-[active=true]:h-8 data-[active=true]:w-8 data-[active=true]:border-cyan-200/80 data-[active=true]:bg-cyan-300/10"
     />
   )
 }

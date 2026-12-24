@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { profile } from '@/data/profile'
 import { sceneState } from './sceneState'
+import { world } from './world'
 import { ACCENT, getGlowTexture, makeReticleTexture, makeTextRingTexture } from './textures'
 
 const ease = (t: number) => 1 - Math.pow(1 - THREE.MathUtils.clamp(t, 0, 1), 3)
@@ -22,9 +23,11 @@ void main() {
 
 const floorFragment = /* glsl */ `
 uniform vec3 uColor;
+uniform vec2 uCenter;
 uniform float uPulseAge;
 uniform float uScroll;
 uniform float uPower;
+uniform float uVis;
 varying vec3 vWorld;
 
 float grid(vec2 p, float cell) {
@@ -34,7 +37,7 @@ float grid(vec2 p, float cell) {
 }
 
 void main() {
-  vec2 p = vWorld.xz;
+  vec2 p = vWorld.xz - uCenter;
   float r = length(p);
   // the grid slides toward the camera while the hero scrolls away ("warp")
   vec2 gp = p + vec2(0.0, uScroll * 3.0);
@@ -44,7 +47,7 @@ void main() {
   float power = 1.0 - smoothstep(uPower * 8.0 - 0.8, uPower * 8.0, r);
   float ring = exp(-pow((r - uPulseAge * 3.2) * 5.0, 2.0)) * (1.0 - smoothstep(0.0, 2.4, uPulseAge));
   float core = exp(-r * r * 1.6) * 0.35;
-  float a = (lines * 0.3 + ring * 0.9 + core) * horizon * power;
+  float a = (lines * 0.3 + ring * 0.9 + core) * horizon * power * uVis;
   gl_FragColor = vec4(uColor * (1.0 + ring * 1.5), a);
   #include <colorspace_fragment>
 }`
@@ -59,7 +62,9 @@ function GridFloor({ animate }: { animate: boolean }) {
           uColor: { value: new THREE.Color(ACCENT.cyan) },
           uPulseAge: { value: 99 },
           uScroll: { value: 0 },
-          uPower: { value: animate ? 0 : 1 }
+          uPower: { value: animate ? 0 : 1 },
+          uVis: { value: 1 },
+          uCenter: { value: new THREE.Vector2() }
         },
         transparent: true,
         depthWrite: false,
@@ -70,11 +75,16 @@ function GridFloor({ animate }: { animate: boolean }) {
   useEffect(() => () => material.dispose(), [material])
 
   useFrame((_, delta) => {
-    if (!animate) return
     const u = material.uniforms
+    const vis = world.params.stage
+    u.uVis.value = vis
+    // The grid is drawn in world space, so recenter it on whichever station the platform is at
+    u.uCenter.value.set(world.avatarAt.x, world.avatarAt.z)
+    if (!animate) return
     u.uPower.value = Math.min(1, u.uPower.value + Math.min(delta, 0.05) * 0.8)
     u.uPulseAge.value = pulseAge()
-    u.uScroll.value = sceneState.scroll
+    // the grid slides toward the camera as the platform powers down
+    u.uScroll.value = 1 - vis
   })
 
   return (
@@ -101,13 +111,30 @@ function HudRings({ animate }: { animate: boolean }) {
   const inner = useRef<THREE.Mesh>(null)
   const group = useRef<THREE.Group>(null)
   const power = useRef(animate ? 0 : 1)
+  const fades = useRef<Array<{ material: THREE.MeshBasicMaterial; base: number }>>([])
+
+  useEffect(() => {
+    const list: Array<{ material: THREE.MeshBasicMaterial; base: number }> = []
+    group.current?.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined
+      if (!m) return
+      m.transparent = true
+      list.push({ material: m, base: m.opacity })
+    })
+    fades.current = list
+  }, [])
 
   useFrame((_, delta) => {
+    const vis = world.params.stage
+    const g = group.current
+    if (!g) return
+    g.visible = vis > 0.01
+    fades.current.forEach((f) => (f.material.opacity = f.base * vis))
     if (!animate) return
     const dt = Math.min(delta, 0.05)
     power.current = Math.min(1, power.current + dt * 0.9)
-    const s = 0.55 + 0.45 * ease(power.current)
-    group.current?.scale.set(s, s, s)
+    const s = (0.55 + 0.45 * ease(power.current)) * (0.7 + 0.3 * vis)
+    g.scale.set(s, s, s)
     if (outer.current) outer.current.rotation.z += dt * 0.12
     if (inner.current) inner.current.rotation.z -= dt * 0.2
   })
@@ -215,11 +242,16 @@ function LightBeam({ animate }: { animate: boolean }) {
   const light = useRef<THREE.PointLight>(null)
 
   useFrame((state, delta) => {
-    if (!animate) return
     const u = material.uniforms
+    const vis = world.params.stage
+    if (!animate) {
+      u.uIntensity.value = 0.14 * vis
+      if (light.current) light.current.intensity = 2 * vis
+      return
+    }
     u.uTime.value = state.clock.elapsedTime
-    u.uIntensity.value = THREE.MathUtils.damp(u.uIntensity.value, beamLevel(), 6, Math.min(delta, 0.05))
-    if (light.current) light.current.intensity = 1 + u.uIntensity.value * 10
+    u.uIntensity.value = THREE.MathUtils.damp(u.uIntensity.value, beamLevel() * vis, 6, Math.min(delta, 0.05))
+    if (light.current) light.current.intensity = (1 + u.uIntensity.value * 10) * vis
   })
 
   return (
@@ -262,7 +294,7 @@ function Motes({ animate }: { animate: boolean }) {
     const dt = Math.min(delta, 0.05)
     const transit = sceneState.edgeActive
     // Burst along the scan line while the avatar (de)materializes; a gentle trickle otherwise
-    data.budget += dt * (transit ? 150 : 7)
+    data.budget += dt * (transit ? 150 : 7) * world.params.stage
     for (let i = 0; i < MOTES && data.budget >= 1; i++) {
       if (data.life[i] > 0) continue
       data.budget -= 1

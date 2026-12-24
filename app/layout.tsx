@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import './globals.css'
-import { NeuralBackground } from '@/components/NeuralBackground'
+import { BackgroundLayer } from '@/components/BackgroundLayer'
 import { Navbar } from '@/components/Navbar'
 import { CursorGlow } from '@/components/motion/CursorGlow'
 import { ScrollProgress } from '@/components/motion/ScrollProgress'
@@ -49,7 +49,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-black text-white antialiased">
         <SmoothScroll />
         <ScrollProgress />
-        <NeuralBackground />
+        <BackgroundLayer />
         <Navbar name={profile.shortName} />
         {children}
         <CursorGlow />

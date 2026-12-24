@@ -100,3 +100,37 @@ export function makeTextRingTexture(label: string) {
     }
   })
 }
+
+/** Text rendered to a canvas for use on a sprite; `aspect` = width / height. */
+export function makeLabelTexture(
+  text: string,
+  {
+    family,
+    size,
+    weight = 600,
+    color = '#ffffff',
+    tracking = 0
+  }: { family: string; size: number; weight?: number; color?: string; tracking?: number }
+) {
+  const c = document.createElement('canvas')
+  const ctx = c.getContext('2d')!
+  const font = `${weight} ${size}px ${family}`
+  const applyFont = () => {
+    ctx.font = font
+    if (tracking) (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${tracking}px`
+  }
+  applyFont()
+  const pad = Math.ceil(size * 0.5)
+  c.width = Math.ceil(ctx.measureText(text).width) + pad * 2
+  c.height = Math.ceil(size * 1.6)
+  applyFont()
+  ctx.textBaseline = 'middle'
+  ctx.shadowColor = 'rgba(0,0,0,0.9)'
+  ctx.shadowBlur = size * 0.35
+  ctx.fillStyle = color
+  ctx.fillText(text, pad, c.height / 2 + size * 0.04)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return { texture: t, aspect: c.width / c.height }
+}

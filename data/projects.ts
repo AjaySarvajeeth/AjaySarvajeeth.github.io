@@ -17,6 +17,11 @@ export type Project = {
   }
   // Optional assets (put images into /public/projects/<slug>.png)
   image?: string
+  // Headline metric shown as the card cover when there is no image or video
+  highlight?: {
+    value: string
+    label: string
+  }
   // Optional demo video: full version for the case study, short muted loop for the card
   video?: {
     src: string
@@ -31,9 +36,9 @@ export const projects: Project[] = [
     title: 'Azure VM Disk Resize Agent',
     tagline: 'LangGraph-powered automation for safe, auditable VM disk resizing',
     summary:
-      'Automated Azure VM disk resizing with an agentic workflow using LangChain + LangGraph and Azure Functions. Designed for reliability with managed identities and audit logging.',
-    impact: ['Saved ~13 hours/week across ~70 resize requests', 'Audit-friendly execution and safe guardrails'],
-    stack: ['LangChain', 'LangGraph', 'Azure Functions', 'Managed Identity', 'Logging'],
+      'Chat-driven agent that resizes Azure VM OS and data disks end to end. A deterministic LangGraph state machine (ask → confirm → execute) runs each step on Azure Functions with managed identities and audit logging; the LLM only extracts intent and phrases replies.',
+    impact: ['Saved ~13 hours/week across ~70 resize requests', 'Explicit confirmation and an audit trail for every change'],
+    stack: ['LangGraph', 'LangChain', 'FastAPI', 'Azure Functions', 'Managed Identity', 'Audit logging'],
     links: {
       github: 'https://github.com/AjaySarvajeeth/Azure-VM-Disk-Automation'
     },
@@ -77,11 +82,11 @@ export const projects: Project[] = [
   {
     slug: 'fraud-detection-xgboost',
     title: 'Credit Card Fraud Detection',
-    tagline: 'High-signal fraud detection with XGBoost + monitoring UI',
+    tagline: 'Recall-first fraud detection with XGBoost, SHAP and a monitoring UI',
     summary:
-      'Built and deployed a fraud detection system using XGBoost (and explored graph-based approaches). Delivered an interactive Streamlit app to monitor and explain predictions.',
-    impact: ['Improved fraud identification accuracy for a credit card use case', 'Streamlit dashboard for insights & monitoring'],
-    stack: ['Python', 'XGBoost', 'Feature Engineering', 'Streamlit', 'Model Monitoring'],
+      'Built and deployed a credit-card fraud detection system with XGBoost (and explored GNN-based detection), tuned for recall on heavily imbalanced data. A Streamlit app supports single and batch scoring with SHAP explanations.',
+    impact: ['ROC-AUC ~0.87 with recall-first optimisation', 'SHAP explanations and an adjustable decision threshold'],
+    stack: ['Python', 'XGBoost', 'SMOTE / ADASYN', 'SHAP', 'Streamlit'],
     links: {
       github: 'https://github.com/AjaySarvajeeth/CreditCard-FraudDetection'
     },
@@ -122,11 +127,11 @@ export const projects: Project[] = [
   {
     slug: 'offline-rag-llama',
     title: 'Offline RAG Chatbot (LLaMA)',
-    tagline: 'Document Q&A with local retrieval for cost-efficient GenAI',
+    tagline: 'Private document Q&A with local retrieval and citations',
     summary:
-      'Developing a RAG chatbot that answers questions over internal documents using offline/local resources for cost control and data governance.',
-    impact: ['Private-by-default document Q&A', 'Cost-efficient local inference/retrieval'],
-    stack: ['LLaMA', 'RAG', 'Embeddings', 'Vector Search', 'Prompt Engineering'],
+      'RAG chatbot that answers questions over process and policy documents (PDFs, tables and scanned images) entirely on local infrastructure, using FAISS retrieval and a local LLaMA model, with source and page citations.',
+    impact: ['Private by default: no data leaves the machine', 'No per-token API spend'],
+    stack: ['LLaMA', 'FAISS', 'Sentence Transformers', 'Tesseract OCR', 'Streamlit'],
     links: {
       github: 'https://github.com/AjaySarvajeeth/RAG-Chatbot-offline'
     },
@@ -174,7 +179,7 @@ export const projects: Project[] = [
     links: {
       github: 'https://github.com/AjaySarvajeeth/Bike-sharing-Linear-regression-'
     },
-    image: '/projects/bike-demand-linear-regression.png'
+    highlight: { value: 'R² 0.77', label: 'linear regression · VIF feature selection' }
   }
 ]
 

@@ -1,24 +1,68 @@
 import Link from 'next/link'
-import { Section } from '@/components/Section'
-import { ProjectCard } from '@/components/ProjectCard'
-import { TechOrbit } from '@/components/TechOrbit'
-import { Footer } from '@/components/Footer'
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Award,
+  Coins,
+  Gauge,
+  Github,
+  GraduationCap,
+  Linkedin,
+  Mail,
+  ShieldCheck,
+  Users,
+  type LucideIcon
+} from 'lucide-react'
 import { CopyButton } from '@/components/CopyButton'
-import { HeroVisual } from '@/components/three/HeroVisual'
+import { Footer } from '@/components/Footer'
 import { DecodeText } from '@/components/motion/DecodeText'
 import { Reveal } from '@/components/motion/Reveal'
 import { TiltCard } from '@/components/motion/TiltCard'
+import { ProjectCard } from '@/components/ProjectCard'
+import { Section } from '@/components/Section'
+import { SkillsPanel } from '@/components/skills/SkillsPanel'
 import { profile } from '@/data/profile'
 import { projects } from '@/data/projects'
-import { ArrowDown, ArrowUpRight, Github, Linkedin, Mail } from 'lucide-react'
 
+const PRINCIPLE_ICONS: LucideIcon[] = [Users, Gauge, ShieldCheck, Coins]
+
+const SIGNATURE_WORK = [
+  {
+    title: 'Agentic asset-enhancement platform',
+    tag: 'Client work',
+    desc: 'Google ADK + Gemini multi-agent system on Vertex AI Agent Engine: floor-plan analysis, room-mix optimisation and ROI evaluation, with HITL approvals and OpenTelemetry tracing.'
+  },
+  {
+    title: 'Azure VM disk-resize agent',
+    tag: '13 h/week saved',
+    desc: 'Deterministic LangGraph workflow (ask → confirm → execute) on Azure Functions with an audit trail.',
+    href: '/projects/azure-disk-resize-agent'
+  },
+  {
+    title: 'Credit-card fraud detection',
+    tag: 'ROC-AUC ~0.87',
+    desc: 'Recall-first XGBoost with SHAP explanations, packaged for batch and single inference.',
+    href: '/projects/fraud-detection-xgboost'
+  },
+  {
+    title: 'Offline RAG chatbot',
+    tag: 'Fully local',
+    desc: 'LLaMA + FAISS retrieval over process and policy documents, with source citations.',
+    href: '/projects/offline-rag-llama'
+  }
+]
+
+const buttonClass =
+  'inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15 hover:ring-cyan-300/40'
+
+/** Shown in the hero slot only when WebGL is unavailable (see globals.css). */
 function HeroFallback() {
   const initials = profile.name
     .split(' ')
     .map((part) => part[0])
     .join('')
   return (
-    <div className="flex h-full items-center justify-center md:justify-end md:pr-[12%]" aria-hidden="true">
+    <div className="webgl-fallback absolute inset-0 items-center justify-center" aria-hidden="true">
       <div className="relative h-64 w-64 rounded-full bg-gradient-to-br from-cyan-400/20 via-transparent to-violet-400/20 ring-1 ring-white/10">
         <div className="absolute inset-6 rounded-full ring-1 ring-cyan-300/20" />
         <div className="absolute inset-0 flex items-center justify-center font-mono text-5xl text-white/80">
@@ -29,81 +73,76 @@ function HeroFallback() {
   )
 }
 
+function SceneHint({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="scene-hint pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[11px] text-white/40">
+      {children}
+    </p>
+  )
+}
+
 function SignatureWork() {
   return (
-    <div className="relative h-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-6">
-      <div className="pointer-events-none absolute inset-0 opacity-70">
-        <div className="absolute -left-24 -top-24 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-24 -right-24 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
-      </div>
-
-      <p className="relative text-xs font-medium uppercase tracking-widest text-white/60">
-        Signature work
-      </p>
-      <h3 className="relative mt-2 text-lg font-semibold tracking-tight">
-        AI systems I’ve built
-      </h3>
-
-      <div className="relative mt-4 space-y-3">
-        {[
-          {
-            title: 'Azure VM Disk Automation',
-            desc: 'Deterministic agent workflow (ASK → CONFIRM → EXECUTE) with step-by-step status updates.',
-            href: '/projects/azure-disk-resize-agent'
-          },
-          {
-            title: 'Credit Card Fraud Detection',
-            desc: 'Recall-optimized XGBoost + SHAP explainability, packaged for batch + single inference.',
-            href: '/projects/fraud-detection-xgboost'
-          },
-          {
-            title: 'Offline RAG Chatbot',
-            desc: 'Local embeddings + FAISS retrieval + offline LLM for secure document Q&A.',
-            href: '/projects/offline-rag-llama'
-          }
-        ].map((s) => (
-          <Link
-            key={s.title}
-            href={s.href}
-            className="block rounded-xl border border-white/10 bg-black/30 p-4 transition hover:bg-black/40"
-          >
-            <p className="text-sm font-medium text-white/85">{s.title}</p>
-            <p className="mt-1 text-sm text-white/65">{s.desc}</p>
-          </Link>
-        ))}
+    <div className="glass h-full rounded-2xl p-6">
+      <p className="text-xs font-medium uppercase tracking-widest text-white/60">Signature work</p>
+      <h3 className="mt-2 text-lg font-semibold tracking-tight">AI systems I’ve shipped</h3>
+      <div className="mt-4 space-y-3">
+        {SIGNATURE_WORK.map((item) => {
+          const body = (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-medium text-white/90">{item.title}</p>
+                <span className="shrink-0 rounded-full bg-cyan-300/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-cyan-200/80 ring-1 ring-cyan-300/20">
+                  {item.tag}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-white/65">{item.desc}</p>
+            </>
+          )
+          return item.href ? (
+            <Link
+              key={item.title}
+              href={item.href}
+              className="block rounded-xl border border-white/10 bg-black/30 p-4 transition hover:border-cyan-300/30 hover:bg-black/40"
+            >
+              {body}
+            </Link>
+          ) : (
+            <div key={item.title} className="rounded-xl border border-white/10 bg-black/30 p-4">
+              {body}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
 }
 
-function WhatICanHelpWith() {
+function HowIWork() {
   return (
-    <div className="relative h-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-6">
-      <div className="pointer-events-none absolute inset-0 opacity-70">
-        <div className="absolute -left-24 -top-24 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-24 -right-24 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
+    <div className="glass flex h-full flex-col rounded-2xl p-6">
+      <p className="text-xs font-medium uppercase tracking-widest text-white/60">How I work</p>
+      <h3 className="mt-2 text-lg font-semibold tracking-tight">Production-first, customer-facing</h3>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {profile.principles.map((p, i) => {
+          const Icon = PRINCIPLE_ICONS[i % PRINCIPLE_ICONS.length]
+          return (
+            <div key={p.title} className="rounded-xl border border-white/10 bg-black/30 p-4">
+              <Icon className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+              <p className="mt-2 text-sm font-medium text-white/90">{p.title}</p>
+              <p className="mt-1 text-sm text-white/65">{p.body}</p>
+            </div>
+          )
+        })}
       </div>
-
-      <p className="relative text-xs font-medium uppercase tracking-widest text-white/60">
-        What I bring
-      </p>
-      <h3 className="relative mt-2 text-lg font-semibold tracking-tight">
-        Production-first ML engineering
-      </h3>
-
-      <ul className="relative mt-4 space-y-2 text-sm text-white/70">
-        {[
-          'Evaluation as a habit: define success metrics early (especially under class imbalance).',
-          'Guardrails & observability: logs, audit trails, and failure-aware workflows.',
-          'Cost + governance: offline-first GenAI when privacy/cost matters.',
-          'Ship-ready packaging: repeatable inference with versioned features and artifacts.'
-        ].map((t) => (
-          <li key={t} className="flex gap-2">
-            <span className="mt-1 inline-block h-2 w-2 rounded-full bg-white/40" />
-            <span>{t}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-6 flex flex-wrap gap-3 md:mt-auto md:pt-6">
+        <a href="#projects" className={buttonClass}>
+          Explore projects <ArrowDown className="h-4 w-4" />
+        </a>
+        <a href="/resume.pdf" className={buttonClass}>
+          Resume <ArrowUpRight className="h-4 w-4" />
+        </a>
+      </div>
     </div>
   )
 }
@@ -112,10 +151,9 @@ export default function Home() {
   return (
     <main className="overflow-x-clip">
       {/* HERO */}
-      <section className="relative isolate overflow-hidden">
-        <div className="pointer-events-none mx-auto grid w-full max-w-6xl px-6 md:min-h-[calc(100svh-4.5rem)] md:grid-cols-2 md:items-center">
-          {/* The grid overlays the full-bleed canvas on desktop; only the text column takes pointer events */}
-          <div className="pointer-events-auto relative z-10 pt-12 md:py-20">
+      <section className="relative">
+        <div className="mx-auto grid w-full max-w-6xl px-6 md:min-h-[calc(100svh-4.5rem)] md:grid-cols-2 md:items-center">
+          <div className="relative z-10 pt-12 md:py-20">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-xs text-white/70 ring-1 ring-white/10 backdrop-blur motion-safe:animate-fade-up">
               <span className="relative flex h-2 w-2" aria-hidden="true">
                 <span className="absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-60 motion-safe:animate-ping" />
@@ -154,22 +192,13 @@ export default function Home() {
                 />
                 <span className="relative">View projects</span> <ArrowDown className="relative h-4 w-4" />
               </a>
-              <a
-                href={profile.links.github}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/15"
-              >
+              <a href={profile.links.github} className={`${buttonClass} px-4 backdrop-blur`}>
                 <Github className="h-4 w-4" /> GitHub <ArrowUpRight className="h-4 w-4" />
               </a>
-              <a
-                href={profile.links.linkedin}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/15"
-              >
+              <a href={profile.links.linkedin} className={`${buttonClass} px-4 backdrop-blur`}>
                 <Linkedin className="h-4 w-4" /> LinkedIn <ArrowUpRight className="h-4 w-4" />
               </a>
-              <a
-                href={`mailto:${profile.email}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/15"
-              >
+              <a href={`mailto:${profile.email}`} className={`${buttonClass} px-4 backdrop-blur`}>
                 <Mail className="h-4 w-4" /> Email
               </a>
             </div>
@@ -179,10 +208,7 @@ export default function Home() {
               style={{ animationDelay: '320ms' }}
             >
               {profile.stats.map((s) => (
-                <div
-                  key={s.label}
-                  className="rounded-2xl border border-white/10 bg-black/40 p-3 backdrop-blur sm:p-5"
-                >
+                <div key={s.label} className="rounded-2xl border border-white/10 bg-black/40 p-3 backdrop-blur sm:p-5">
                   <p className="text-[11px] text-white/60 sm:text-xs">{s.label}</p>
                   <p className="mt-1 text-sm font-semibold tracking-tight sm:text-2xl">{s.value}</p>
                   <p className="mt-1 hidden text-xs text-white/55 sm:block">{s.note}</p>
@@ -190,11 +216,15 @@ export default function Home() {
               ))}
             </div>
           </div>
-        </div>
 
-        {/* 3D stage: stacked under the text on mobile, full-bleed behind it on desktop */}
-        <div className="relative h-[520px] sm:h-[600px] md:absolute md:inset-0 md:-z-10 md:h-auto">
-          <HeroVisual fallback={<HeroFallback />} />
+          {/* The fixed 3D world projects the avatar into this box */}
+          <div data-scene-slot="hero" className="relative h-[460px] sm:h-[560px] md:h-full md:min-h-[560px]">
+            <HeroFallback />
+            <SceneHint>
+              <span className="[@media(hover:none)]:hidden">move your cursor · click the avatar to wave</span>
+              <span className="hidden [@media(hover:none)]:inline">tap the avatar to wave</span>
+            </SceneHint>
+          </div>
         </div>
 
         <a
@@ -209,48 +239,13 @@ export default function Home() {
       </section>
 
       {/* ABOUT */}
-      <Section
-        id="about"
-        index="01"
-        title="About"
-        subtitle="A quick look at the systems I’ve built and how I approach production ML."
-      >
+      <Section id="about" index="01" title="About" subtitle={profile.summary}>
         <div className="grid gap-5 md:grid-cols-2">
           <Reveal variant="slide-right">
             <SignatureWork />
           </Reveal>
           <Reveal variant="slide-left" delay={120}>
-            <div className="flex h-full flex-col rounded-2xl border border-white/10 bg-white/5 p-6">
-              <p className="text-xs font-medium uppercase tracking-widest text-white/60">
-                What I optimize for
-              </p>
-              <ul className="mt-3 space-y-2 text-sm text-white/70">
-                {[
-                  'Measurable impact (time saved, risk reduced, accuracy improved)',
-                  'Cost-aware architectures (offline/local RAG when it makes sense)',
-                  'Production reliability (guardrails, logs, monitoring)'
-                ].map((t) => (
-                  <li key={t} className="flex gap-2">
-                    <span className="mt-1 inline-block h-2 w-2 rounded-full bg-cyan-300/50" />
-                    <span>{t}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 flex flex-wrap gap-3 md:mt-auto md:pt-6">
-                <a
-                  href="#projects"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15"
-                >
-                  Explore projects <ArrowDown className="h-4 w-4" />
-                </a>
-                <a
-                  href="/resume.pdf"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15"
-                >
-                  Resume <ArrowUpRight className="h-4 w-4" />
-                </a>
-              </div>
-            </div>
+            <HowIWork />
           </Reveal>
         </div>
       </Section>
@@ -260,7 +255,7 @@ export default function Home() {
         id="projects"
         index="02"
         title="Projects"
-        subtitle="AI/ML systems, agentic automation, and data products — with emphasis on real-world constraints (cost, observability, reliability)."
+        subtitle="Agentic automation, applied ML and GenAI, built around real-world constraints: cost, observability and reliability."
       >
         <div className="grid gap-5 md:grid-cols-2">
           {projects.map((p, i) => (
@@ -271,6 +266,14 @@ export default function Home() {
             </Reveal>
           ))}
         </div>
+        <Reveal variant="fade-up">
+          <a
+            href={profile.links.github}
+            className="mt-8 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-white/55 transition hover:text-cyan-200"
+          >
+            More on GitHub <ArrowUpRight className="h-4 w-4" />
+          </a>
+        </Reveal>
       </Section>
 
       {/* STACK */}
@@ -278,29 +281,108 @@ export default function Home() {
         id="stack"
         index="03"
         title="AI stack"
-        subtitle="A curated set of tools I use most often — plus the surrounding engineering to make them reliable in production."
+        subtitle="The tools I reach for, mapped as a galaxy: six clusters from agent frameworks to the cloud they run on."
       >
-        <Reveal variant="blur-in">
-          <TechOrbit />
-        </Reveal>
+        <div className="grid gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-center">
+          <div data-scene-slot="skills" className="relative h-[360px] md:order-last md:h-[540px]">
+            <SceneHint>hover a node · click to pin a cluster</SceneHint>
+          </div>
+          <Reveal variant="blur-in">
+            <SkillsPanel />
+          </Reveal>
+        </div>
+      </Section>
+
+      {/* EXPERIENCE */}
+      <Section
+        id="experience"
+        index="04"
+        title="Experience"
+        subtitle="Six years at IBM and Kyndryl: from change and problem management, through BI and analytics, to shipping agentic AI for enterprise clients."
+      >
+        <ol className="relative ml-2 space-y-6 border-l border-white/10 pl-6 md:ml-3 md:pl-10">
+          {profile.experience.map((job, i) => (
+            <li key={`${job.role}-${job.period}`} className="relative">
+              <span
+                aria-hidden="true"
+                className={`absolute -left-[31px] top-7 h-3 w-3 rounded-full ring-4 ring-black md:-left-[47px] ${
+                  job.current ? 'bg-cyan-300 shadow-[0_0_14px_rgba(34,211,238,0.9)]' : 'bg-white/30'
+                }`}
+              />
+              <Reveal variant="slide-right" delay={i * 60}>
+                <article className="glass rounded-2xl p-6">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <h3 className="text-lg font-semibold tracking-tight">
+                      {job.role} <span className="font-normal text-white/50">· {job.company}</span>
+                    </h3>
+                    <p className="font-mono text-xs uppercase tracking-wider text-cyan-200/70">{job.period}</p>
+                  </div>
+                  <ul className="mt-4 space-y-2 text-sm text-white/70">
+                    {job.highlights.map((h) => (
+                      <li key={h} className="flex gap-2">
+                        <span className="mt-[7px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300/60" />
+                        <span>{h}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {job.tags?.length ? (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {job.tags.map((t) => (
+                        <span
+                          key={t}
+                          className="rounded-full bg-white/5 px-3 py-1 text-xs text-white/70 ring-1 ring-white/10"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </article>
+              </Reveal>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-12">
+          <Reveal variant="fade-up">
+            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.3em] text-white/50">
+              <GraduationCap className="h-4 w-4 text-cyan-300" aria-hidden="true" /> Education
+            </p>
+          </Reveal>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            {profile.education.map((ed, i) => (
+              <Reveal key={ed.degree} variant="wipe" delay={i * 110}>
+                <div className="glass h-full rounded-2xl p-5">
+                  <p className="text-sm font-medium text-white/90">{ed.degree}</p>
+                  <p className="mt-1 text-sm text-white/60">{ed.school}</p>
+                  <p className="mt-3 font-mono text-xs text-cyan-200/70">{ed.period}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
       </Section>
 
       {/* CERTIFICATIONS */}
       <Section
         id="certifications"
-        index="04"
+        index="05"
         title="Certifications"
-        subtitle="Signal of breadth across cloud + analytics — useful when designing end-to-end systems."
+        subtitle="Breadth across agentic AI, cloud architecture, analytics and service management."
       >
         <div className="grid gap-4 md:grid-cols-2">
           {profile.certifications.map((c, i) => (
-            <Reveal key={c} variant="wipe" delay={i * 110}>
-              <div className="relative h-full overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-cyan-300/30 hover:bg-white/[0.07]">
+            <Reveal key={c.name} variant="wipe" delay={i * 110}>
+              <div className="glass relative flex h-full items-center gap-4 overflow-hidden rounded-2xl p-5 transition hover:border-cyan-300/30">
                 <span
                   aria-hidden="true"
                   className="absolute inset-y-4 left-0 w-px bg-gradient-to-b from-transparent via-cyan-300/80 to-transparent"
                 />
-                <p className="font-mono text-sm text-white/80">{c}</p>
+                <Award className="h-5 w-5 shrink-0 text-cyan-300/80" aria-hidden="true" />
+                <div>
+                  <p className="text-sm text-white/85">{c.name}</p>
+                  <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wider text-white/45">{c.issuer}</p>
+                </div>
               </div>
             </Reveal>
           ))}
@@ -310,13 +392,13 @@ export default function Home() {
       {/* CONTACT */}
       <Section
         id="contact"
-        index="05"
+        index="06"
         title="Contact"
-        subtitle="If you want to talk ML/LLMs, productionizing models, or building agentic workflows — I’m happy to connect."
+        subtitle="Want to talk agentic AI, LLMOps, or getting an ML system into production? I’m happy to connect."
       >
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2 md:items-center">
           <Reveal variant="slide-right">
-            <div className="h-full rounded-2xl border border-white/10 bg-white/5 p-6">
+            <div className="glass rounded-2xl p-6">
               <p className="text-sm text-white/70">
                 Email me at{' '}
                 <a className="text-white hover:underline" href={`mailto:${profile.email}`}>
@@ -325,39 +407,23 @@ export default function Home() {
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <CopyButton value={profile.email} />
-                <a
-                  href={profile.links.github}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15"
-                >
+                <a href={profile.links.github} className={buttonClass}>
                   <Github className="h-4 w-4" /> GitHub
                 </a>
-                <a
-                  href={profile.links.linkedin}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15"
-                >
+                <a href={profile.links.linkedin} className={buttonClass}>
                   <Linkedin className="h-4 w-4" /> LinkedIn
                 </a>
-                <a
-                  href="/resume.pdf"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15"
-                >
+                <a href="/resume.pdf" className={buttonClass}>
                   Resume <ArrowUpRight className="h-4 w-4" />
                 </a>
               </div>
-
               <div className="mt-6 rounded-xl border border-white/10 bg-black/30 p-4 text-xs text-white/60">
-                <p className="font-mono">Prefer a quick summary?</p>
-                <p className="mt-2">
-                  I build ML & LLM systems end-to-end (data → model → deployment), with strong focus on
-                  reliability, observability, and cost.
-                </p>
+                <p className="font-mono uppercase tracking-wider text-cyan-200/70">TL;DR</p>
+                <p className="mt-2">{profile.headline}</p>
               </div>
             </div>
           </Reveal>
-
-          <Reveal variant="slide-left" delay={120}>
-            <WhatICanHelpWith />
-          </Reveal>
+          <div data-scene-slot="contact" className="h-[420px] md:h-[520px]" />
         </div>
       </Section>
 

@@ -19,3 +19,14 @@ export function useScenePointer(container: RefObject<HTMLElement>) {
     return () => window.removeEventListener('pointermove', onMove)
   }, [container])
 }
+
+const UI_SELECTOR = 'a, button, input, textarea, select, label, summary, [role="button"], [role="tab"]'
+
+/**
+ * The 3D canvas listens to pointer events on the whole page (it sits behind the content),
+ * so ignore events that actually landed on a link, button or form control.
+ */
+export function isUiTarget(event: Event) {
+  const target = event.target as Element | null
+  return !!target?.closest?.(UI_SELECTOR)
+}
