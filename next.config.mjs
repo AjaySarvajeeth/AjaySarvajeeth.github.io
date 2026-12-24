@@ -15,4 +15,12 @@ const nextConfig = {
   }
 };
 
-export default nextConfig;
+/** @param {string} phase */
+export default function config(phase) {
+  return {
+    ...nextConfig,
+    // `next dev` keeps its own cache folder, so running `next build` while the dev
+    // server is up can't delete the chunks it depends on (webpack "Caching failed" warnings).
+    distDir: phase === "phase-development-server" ? ".next-dev" : ".next"
+  };
+}
