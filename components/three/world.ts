@@ -183,6 +183,12 @@ export function measureStations(): MeasuredStation[] {
     }
   }
   for (let i = 1; i < out.length; i++) out[i].key = Math.max(out[i].key, out[i - 1].key + 1)
+  // A station whose slot sits too close to the page end (tall windows) could never be fully reached;
+  // pull the last keys back so the final station always completes at the bottom of the page
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh)
+  for (let i = out.length - 1; i >= 0; i--) {
+    out[i].key = Math.min(out[i].key, i === out.length - 1 ? maxScroll : out[i + 1].key - 1)
+  }
   return out
 }
 
