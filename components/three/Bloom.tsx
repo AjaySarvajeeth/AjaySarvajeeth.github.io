@@ -41,8 +41,9 @@ export function Bloom({ strength = 0.65, radius = 0.5, threshold = 0.9 }) {
   const dpr = useThree((s) => s.viewport.dpr)
 
   const composer = useMemo(() => {
-    // Multisampled HDR target keeps edges antialiased and lets highlights exceed 1.0 before the glow
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+    // HDR target lets highlights exceed 1.0 before the glow. MSAA only on standard-density screens:
+    // high-DPR pixels are small enough, and 4x samples there would cost hundreds of MB.
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: dpr > 1.25 ? 0 : 4 })
     const c = new EffectComposer(gl, target)
     c.addPass(new RenderPass(scene, camera))
     c.addPass(new ShaderPass(SanitizeShader))
@@ -50,7 +51,7 @@ export function Bloom({ strength = 0.65, radius = 0.5, threshold = 0.9 }) {
     // Tone mapping + sRGB conversion happen here instead of on the scene render
     c.addPass(new OutputPass())
     return c
-  }, [gl, scene, camera, strength, radius, threshold])
+  }, [gl, scene, camera, strength, radius, threshold, dpr])
 
   useEffect(() => {
     composer.setPixelRatio(dpr)

@@ -23,15 +23,17 @@ export function SmoothScroll() {
       const target = document.getElementById(decodeURIComponent(url.hash.slice(1)))
       if (!target) return
       e.preventDefault()
+      // Capture phase on window runs before Next's <Link>, which would otherwise jump there instantly
+      e.stopPropagation()
       // Lenis honours the target's scroll-margin-top (sections use scroll-mt-24 to clear the navbar)
       lenis.scrollTo(target)
       window.history.pushState(null, '', url.hash)
     }
-    document.addEventListener('click', onClick)
+    window.addEventListener('click', onClick, true)
 
     return () => {
       cancelAnimationFrame(raf)
-      document.removeEventListener('click', onClick)
+      window.removeEventListener('click', onClick, true)
       lenis.destroy()
     }
   }, [])

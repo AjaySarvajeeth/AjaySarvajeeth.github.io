@@ -1,6 +1,8 @@
 'use client'
 
+import { Menu, X } from 'lucide-react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -15,6 +17,17 @@ const nav = [
 
 export function Navbar(props: { name: string }) {
   const [scrolled, setScrolled] = useState(false)
+  const [open, setOpen] = useState(false)
+  const pathname = usePathname()
+
+  useEffect(() => setOpen(false), [pathname])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8)
@@ -50,13 +63,13 @@ export function Navbar(props: { name: string }) {
 
         <nav className="hidden items-center gap-6 md:flex">
           {nav.map((item) => (
-            <a
+            <Link
               key={item.href}
               href={item.href}
               className="relative text-sm text-white/70 transition hover:text-white after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gradient-to-r after:from-cyan-300 after:to-violet-300 after:transition-transform after:duration-300 hover:after:scale-x-100"
             >
               {item.label}
-            </a>
+            </Link>
           ))}
           <a
             href="/resume.pdf"
@@ -66,15 +79,43 @@ export function Navbar(props: { name: string }) {
           </a>
         </nav>
 
-        <div className="md:hidden">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="mobile-nav"
+          aria-label={open ? 'Close menu' : 'Open menu'}
+          onClick={() => setOpen((o) => !o)}
+          className="inline-flex items-center justify-center rounded-xl bg-white/10 p-2 text-white ring-1 ring-white/15 md:hidden"
+        >
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </div>
+
+      <nav
+        id="mobile-nav"
+        hidden={!open}
+        className="border-t border-white/10 bg-black/85 backdrop-blur md:hidden"
+      >
+        <div className="site-container flex flex-col py-3">
+          {nav.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setOpen(false)}
+              className="rounded-lg px-2 py-3 text-sm text-white/80 transition hover:bg-white/5 hover:text-white"
+            >
+              {item.label}
+            </Link>
+          ))}
           <a
-            href="/#projects"
-            className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15"
+            href="/resume.pdf"
+            onClick={() => setOpen(false)}
+            className="mt-2 rounded-xl bg-white/10 px-3 py-3 text-center text-sm text-white ring-1 ring-white/15"
           >
-            Explore
+            Download resume
           </a>
         </div>
-      </div>
+      </nav>
     </header>
   )
 }

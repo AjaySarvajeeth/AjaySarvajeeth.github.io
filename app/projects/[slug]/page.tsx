@@ -1,5 +1,7 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { profile } from '@/data/profile'
 import { projects } from '@/data/projects'
 import { Reveal } from '@/components/motion/Reveal'
 import { AgentFlow } from '@/components/projects/AgentFlow'
@@ -10,6 +12,22 @@ export function generateStaticParams() {
 
 type PageProps = {
   params: { slug: string }
+}
+
+export function generateMetadata({ params }: PageProps): Metadata {
+  const project = projects.find((p) => p.slug === params.slug)
+  if (!project) return {}
+  const title = `${project.title} · ${profile.name}`
+  const url = `/projects/${project.slug}/`
+  // openGraph/twitter replace the layout's objects wholesale, so always provide an image
+  const images = [{ url: project.video?.poster ?? project.image ?? '/og.jpg', alt: project.title }]
+  return {
+    title,
+    description: project.summary,
+    alternates: { canonical: url },
+    openGraph: { title, description: project.tagline, type: 'article', url, images },
+    twitter: { card: 'summary_large_image', title, description: project.tagline, images }
+  }
 }
 
 export default function ProjectPage({ params }: PageProps) {
@@ -143,7 +161,7 @@ export default function ProjectPage({ params }: PageProps) {
 
         <Link
           href="/#projects"
-          className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-6 py-4 text-sm text-white/80 transition hover:bg-white/7"
+          className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-6 py-4 text-sm text-white/80 transition hover:bg-white/10"
         >
           Browse more projects
         </Link>

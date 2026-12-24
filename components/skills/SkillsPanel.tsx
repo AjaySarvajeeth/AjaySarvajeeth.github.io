@@ -45,6 +45,19 @@ export function SkillsPanel() {
     else skillStore.set({ active: i, pinned: true })
   }
 
+  // WAI-ARIA tabs: arrow keys / Home / End move between groups
+  const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const n = skillGroups.length
+    const next = { ArrowRight: active + 1, ArrowDown: active + 1, ArrowLeft: active - 1, ArrowUp: active - 1, Home: 0, End: n - 1 }[
+      e.key
+    ]
+    if (next === undefined) return
+    e.preventDefault()
+    const i = (next + n) % n
+    skillStore.set({ active: i, pinned: true })
+    document.getElementById(`skills-tab-${skillGroups[i].id}`)?.focus()
+  }
+
   return (
     <div ref={root} className="glass rounded-2xl p-6">
       <div className="flex items-center justify-between gap-3">
@@ -61,7 +74,7 @@ export function SkillsPanel() {
         </span>
       </div>
 
-      <div role="tablist" aria-label="Skill groups" className="mt-5 grid grid-cols-2 gap-2">
+      <div role="tablist" aria-label="Skill groups" onKeyDown={onTabKey} className="mt-5 grid grid-cols-2 gap-2">
         {skillGroups.map((g, i) => {
           const Icon = ICONS[g.id] ?? Sparkles
           const selected = i === active
@@ -73,6 +86,7 @@ export function SkillsPanel() {
               id={`skills-tab-${g.id}`}
               aria-controls={`skills-panel-${g.id}`}
               aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
               onClick={() => select(i)}
               style={{ '--c': g.color } as CSSProperties}
               className={cn(

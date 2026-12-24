@@ -167,7 +167,6 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
     world.veilRect.lerpVectors(slotRect(boxA, tmp.rectA), slotRect(boxB, tmp.rectB), e)
 
     for (const k of PARAM_KEYS) world.params[k] = lerp(a.params[k], b.params[k], e)
-    world.station = (e < 0.5 ? a : b).def.name
     if (dive > 0) {
       for (const k of ['avatar', 'stage', 'galaxy', 'rail', 'veilOut'] as const) world.params[k] *= 1 - dive
       // The screen fills the view, then everything fades to black as the case study loads
@@ -286,7 +285,8 @@ function ReadySignal() {
 export default function WorldScene({ active, reducedMotion }: { active: boolean; reducedMotion: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   useScenePointer(container)
-  const [dpr, setDpr] = useState(1.5)
+  // Upper bound on render resolution; R3F clamps it to the screen's own pixel ratio
+  const [maxDpr, setMaxDpr] = useState(1.5)
   const [bloom, setBloom] = useState(true)
   const animate = !reducedMotion
   const router = useRouter()
@@ -331,10 +331,11 @@ export default function WorldScene({ active, reducedMotion }: { active: boolean;
         eventSource={document.body}
         eventPrefix="client"
         frameloop={!active ? 'never' : animate ? 'always' : 'demand'}
-        dpr={dpr}
+        dpr={[1, maxDpr]}
         camera={{ position: [0, 1.25, 5.4 + (animate ? INTRO_PULLBACK : 0)], fov: 30, near: 0.1, far: 120 }}
         gl={{
-          antialias: true,
+          // The bloom composer antialiases its own render target; a multisampled canvas would be wasted
+          antialias: false,
           alpha: false,
           powerPreference: 'high-performance',
           toneMapping: THREE.NeutralToneMapping
@@ -345,9 +346,9 @@ export default function WorldScene({ active, reducedMotion }: { active: boolean;
           onDecline={() => {
             // Glow is the first thing to go on slower GPUs
             setBloom(false)
-            setDpr(1)
+            setMaxDpr(1)
           }}
-          onIncline={() => setDpr(Math.min(1.75, window.devicePixelRatio || 1))}
+          onIncline={() => setMaxDpr(1.5)}
         />
         <TimelineDriver animate={animate} active={active} />
         <BootProgress />

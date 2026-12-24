@@ -149,7 +149,6 @@ export const projects: Project[] = [
         }
       ]
     },
-    image: '/projects/azure-disk-resize-agent.png',
     video: {
       src: '/projects/azure-disk-resize-agent.mp4',
       preview: '/projects/azure-disk-resize-agent-preview.mp4',
@@ -263,5 +262,3 @@ export const projects: Project[] = [
     highlight: { value: 'R² 0.77', label: 'linear regression · VIF feature selection' }
   }
 ]
-
-export const featuredProjects = projects.slice(0, 4)

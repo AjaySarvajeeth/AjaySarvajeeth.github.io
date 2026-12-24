@@ -102,18 +102,20 @@ export function NeuralBackground() {
         ctx.fill()
       }
 
-      raf = window.requestAnimationFrame(step)
+      if (!prefersReducedMotion) raf = window.requestAnimationFrame(step)
     }
 
-    resize()
-
-    if (!prefersReducedMotion) {
-      raf = window.requestAnimationFrame(step)
+    // Reduced motion: draw a single still frame (and redraw it on resize)
+    const redraw = () => {
+      resize()
+      if (prefersReducedMotion) step()
     }
+    redraw()
+    if (!prefersReducedMotion) raf = window.requestAnimationFrame(step)
 
-    window.addEventListener('resize', resize)
+    window.addEventListener('resize', redraw)
     return () => {
-      window.removeEventListener('resize', resize)
+      window.removeEventListener('resize', redraw)
       if (raf) window.cancelAnimationFrame(raf)
     }
   }, [])

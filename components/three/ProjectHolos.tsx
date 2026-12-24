@@ -14,8 +14,8 @@ import { PANELS_POS, world } from './world'
 
 const W = 1024
 const H = 640
-export const PANEL_W = 1.6
-export const PANEL_H = 1.0
+const PANEL_W = 1.6
+const PANEL_H = 1.0
 const SPACING = 1.95
 const COMPACT_SPACING = 1.75
 const ADVANCE_S = 4.5

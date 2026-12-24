@@ -205,8 +205,6 @@ export const world = {
   },
   /** Fly-into-a-project-screen transition; null while scroll drives the camera */
   flight: null as null | { slug: string; index: number; start: number },
-  /** Nearest station name */
-  station: 'hero',
   velocity: new THREE.Vector3(),
   speed: 0,
   compact: false
