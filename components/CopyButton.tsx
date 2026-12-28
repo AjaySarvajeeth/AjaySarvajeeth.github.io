@@ -12,6 +12,8 @@ export function CopyButton({ value }: { value: string }) {
         try {
           await navigator.clipboard.writeText(value)
           setCopied(true)
+          // The 3D avatar nods and smiles
+          window.dispatchEvent(new Event('avatar:copied'))
           window.setTimeout(() => setCopied(false), 1200)
         } catch {
           // Clipboard may be blocked; ignore.

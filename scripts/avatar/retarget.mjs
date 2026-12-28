@@ -121,7 +121,10 @@ const jobs = [
   { explore: true, out: 'IdleArms', file: UAL2, name: 'Idle_FoldArms_Loop', loop: true },
   { explore: true, out: 'IdlePhone', file: UAL2, name: 'Idle_TalkingPhone_Loop', loop: true, armsIn: 6 },
   { explore: true, out: 'IdleListen', file: M2M_DIR + '/animations_idle-listening.glb', name: 'Idle Listening', loop: true, armsIn: 9 },
-  { explore: true, out: 'Nod', file: UAL2, name: 'Yes', armsIn: 9 }
+  { explore: true, out: 'Nod', file: UAL2, name: 'Yes', armsIn: 9 },
+  // Home page: sitting on the About bench
+  { explore: true, out: 'SitIdle', file: UAL, name: 'Sitting_Idle_Loop', loop: true, armsIn: 6 },
+  { explore: true, out: 'SitTalk', file: UAL, name: 'Sitting_Talking_Loop', loop: true, armsIn: 6 }
 ]
 
 const docs = new Map()

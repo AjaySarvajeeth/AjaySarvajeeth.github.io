@@ -11,11 +11,20 @@ export function Section(props: {
   subtitle?: string
   children: ReactNode
   className?: string
+  /** 3D scene slot beside the heading (wide screens only), for the avatar to appear in */
+  slot?: string
 }) {
   return (
     <section id={props.id} className={cn('scroll-mt-24 py-16 md:py-24', props.className)}>
       <div className="site-container">
-        <div className="mb-10">
+        <div className={cn('relative mb-10', props.slot && 'xl:min-h-[270px]')}>
+          {props.slot ? (
+            <div
+              data-scene-slot={props.slot}
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 bottom-0 right-0 hidden w-[34%] xl:block"
+            />
+          ) : null}
           {props.index ? (
             <Reveal variant="fade-up">
               <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-cyan-300/70">
@@ -31,7 +40,13 @@ export function Section(props: {
           </Reveal>
           {props.subtitle ? (
             <Reveal variant="fade-up" delay={200}>
-              <p className="mt-4 max-w-3xl text-pretty text-sm text-white/70 md:text-base 2xl:max-w-4xl 2xl:text-lg">
+              <p
+                className={cn(
+                  'mt-4 max-w-3xl text-pretty text-sm text-white/70 md:text-base 2xl:max-w-4xl 2xl:text-lg',
+                  // keep clear of the avatar's slot
+                  props.slot && 'xl:max-w-[60%] 2xl:max-w-[60%]'
+                )}
+              >
                 {props.subtitle}
               </p>
             </Reveal>

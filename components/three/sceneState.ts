@@ -7,5 +7,8 @@ export const sceneState = {
   /** performance.now() of the latest pulse (arrival, wave) → floor shockwave + beam flash */
   pulseAt: -1e6,
   /** performance.now() of the latest "wave at the visitor" request (e.g. the agent panel opening) */
-  waveRequestAt: -1e6
+  waveRequestAt: -1e6,
+  /** Certifications capsule: open while the avatar stands at it; capsuleAt = when the lid popped (badge burst) */
+  capsuleOpen: false,
+  capsuleAt: -1e6
 }

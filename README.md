@@ -79,4 +79,18 @@ npm run world:build   # SAMPLES=64 for a quick draft bake
 ## The avatar
 
 `public/models/avatar.glb` is generated from an Avaturn export with CC0 idle, walk, run and wave clips.
-To regenerate it, follow [scripts/avatar/README.md](scripts/avatar/README.md).
+`public/models/avatar-actions.glb` holds the extra clips (gestures, jumps, sitting, idles); it loads after the
+avatar. To regenerate both, follow [scripts/avatar/README.md](scripts/avatar/README.md).
+
+On the home page each station can give the avatar a `pose` (`world.ts`), and `Avatar.tsx` plays it:
+
+- **Hero:** waves on arrival, then varies the greeting when you come back (nod, cast, wave, hop); clicking it
+  runs through wave → nod → hop → cast; left alone it folds its arms, listens or nods.
+- **About:** sits on a holo-bench beside the heading, now and then talking with its hands (click to chat).
+- **Projects:** stands beside the carousel and taps each screen as it comes round or when you point at a project.
+- **Certifications:** opens a capsule; the badges burst out as the lid pops, then it walks on to Contact.
+- **Contact:** waves, takes a call on a holo-phone with a "Let's talk" bubble, nods when you hover a link and
+  smiles with a thumbs-up when you copy the email.
+
+The About, Projects and Certifications appearances are for wide screens (xl, landscape) with motion enabled;
+phones and reduced motion keep to the Hero and Contact.

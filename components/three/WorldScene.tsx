@@ -18,6 +18,7 @@ import { projects } from '@/data/projects'
 import { endFlight, flightProgress, setFlightNavigator, startFlight } from './flight'
 import { scenePointer, useScenePointer } from './pointer'
 import { ProjectHolos } from './ProjectHolos'
+import { CertCapsule, HoloBench } from './Props'
 import { detectQuality } from './quality'
 import { Rail } from './Rail'
 import { SkillGalaxy } from './SkillGalaxy'
@@ -216,8 +217,15 @@ function TimelineDriver({ animate, active, route }: { animate: boolean; active: 
     }
     world.veilRect.lerpVectors(slotRect(boxA, tmp.rectA), slotRect(boxB, tmp.rectB), e)
 
+    // Stations whose avatar pose needs room beside the content keep it hidden on portrait layouts
+    // Wide-only poses need an xl layout (tested like Tailwind: the canvas is narrower by the scrollbar)
+    // and a landscape screen with room beside the content
+    const narrow = window.innerWidth < 1280 || vw / vh < 1.4
+    // Reduced motion keeps to the hero and Contact appearances (the posed ones need the action clips)
+    const pv = (st: MeasuredStation, k: keyof Params) =>
+      k === 'avatar' && ((st.def.pose?.wideOnly && narrow) || (!animate && st.def.pose?.at)) ? 0 : st.params[k]
     for (const k of PARAM_KEYS) {
-      const scroll = a && b ? lerp(a.params[k], b.params[k], e) : CASE_PARAMS[k]
+      const scroll = a && b ? lerp(pv(a, k), pv(b, k), e) : CASE_PARAMS[k]
       world.params[k] = lerp(scroll, CASE_PARAMS[k], cm)
     }
     if (cm > 0) world.veilRect.lerp(tmp.rectA.set(0, 0, 1, 1), cm)
@@ -237,18 +245,44 @@ function TimelineDriver({ animate, active, route }: { animate: boolean; active: 
     // The avatar walks a fixed distance ahead of the station camera (no parallax, intro or compact
     // offsets), so it stands exactly on the hero and contact platforms and walks the rail between them
     const wk = world.walker
-    const walkZ = lerp(a.def.camera[2] - (a.def.lead ?? WALK_LEAD), b.def.camera[2] - (b.def.lead ?? WALK_LEAD), e)
+    // Where the avatar stands at a station: its pose spot (when that station's slot is laid out),
+    // otherwise on the walking line a fixed distance ahead of the camera
+    const posed = (st: MeasuredStation) => (st.slotted && st.def.pose?.at && !(st.def.pose.wideOnly && narrow) ? st.def.pose : null)
+    // Poses that can play on this layout (their props only show then)
+    world.poses.clear()
+    if (animate) for (const st of S) if (posed(st)) world.poses.add(st.def.pose!.mode)
+    const spot = (st: MeasuredStation): [number, number] => {
+      const p = posed(st)
+      if (!p?.at) return [0, st.def.camera[2] - (st.def.lead ?? WALK_LEAD)]
+      if (p.screenX === undefined) return p.at
+      const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * (st.def.camera[2] - p.at[1])
+      return [p.screenX * halfW, p.at[1]]
+    }
+    const [axs, azs] = spot(a)
+    const [bxs, bzs] = spot(b)
+    const walkX = lerp(axs, bxs, e)
+    const walkZ = lerp(azs, bzs, e)
+    const lastX = wk.pos.x
     const lastZ = wk.pos.z
     const snap = !animate || !m.walkerReady || world.params.avatar < 0.02
-    wk.pos.set(0, 0, snap ? walkZ : THREE.MathUtils.damp(lastZ, walkZ, 5, dt))
+    wk.pos.set(snap ? walkX : THREE.MathUtils.damp(lastX, walkX, 5, dt), 0, snap ? walkZ : THREE.MathUtils.damp(lastZ, walkZ, 5, dt))
     m.walkerReady = true
+    const vx = snap || dt <= 0 ? 0 : (wk.pos.x - lastX) / dt
     const vz = snap || dt <= 0 ? 0 : (wk.pos.z - lastZ) / dt
-    wk.speed = animate ? THREE.MathUtils.damp(wk.speed, Math.abs(vz), 6, dt) : 0
+    wk.speed = animate ? THREE.MathUtils.damp(wk.speed, Math.hypot(vx, vz), 6, dt) : 0
     const toCamera = Math.atan2(pos.x - wk.pos.x, pos.z - wk.pos.z)
-    // Face the way it's walking; stop and turn to look at you when the scrolling stops
-    const desired = wk.speed > 0.35 ? (vz < 0 ? Math.PI : 0) : toCamera
+    // Which station's pose the avatar has arrived at (null while walking between them)
+    const near = (st: MeasuredStation) => {
+      const [x, z] = spot(st)
+      return Math.hypot(wk.pos.x - x, wk.pos.z - z) < 0.35 && (st.slotted || !st.def.slot) ? st : null
+    }
+    const at = near(a) ?? near(b)
+    wk.mode = at && wk.speed < 0.4 && !(at.def.pose?.wideOnly && narrow) ? (at.def.pose?.mode ?? null) : null
+    const poseYaw = at?.def.pose?.yaw
+    // Face the way it's walking; when the scrolling stops, turn to the pose's facing (or to you)
+    const desired = wk.speed > 0.35 ? Math.atan2(vx, vz) : (wk.face ?? poseYaw ?? toCamera)
     wk.yaw = snap ? desired : dampAngle(wk.yaw, desired, 7, dt)
-    const facing = Math.abs(THREE.MathUtils.euclideanModulo(wk.yaw - toCamera + Math.PI, Math.PI * 2) - Math.PI) < 0.35
+    const facing = Math.abs(THREE.MathUtils.euclideanModulo(wk.yaw - (wk.face ?? toCamera) + Math.PI, Math.PI * 2) - Math.PI) < 0.35
     const onPlatform = wk.pos.distanceTo(HERO_POS) < 0.3 || wk.pos.distanceTo(CONTACT_POS) < 0.3
     wk.home = onPlatform && wk.speed < 0.2 && facing
   }, -1)
@@ -450,6 +484,8 @@ export default function WorldScene({
         <StudioEnvironment />
         <StationRig animate={animate} lite={lite} />
         <WalkerRig animate={animate} />
+        <HoloBench animate={animate} />
+        <CertCapsule animate={animate} />
         <DeepNet animate={animate} />
         <ProjectHolos animate={animate} lite={lite} />
         <SkillGalaxy animate={animate} />

@@ -31,8 +31,9 @@ wave weights are set in `data/avatar.ts`; the landmarks at the top of `smile.mjs
 orthographic render of the face, so re-check them after exporting a different avatar. `lips.mjs` tones
 the export's saturated lip colour down towards the skin so the smile doesn't read as lipstick.
 
-`avatar.glb` holds the clips the home page uses (idle, walk, run, wave). Explore mode also loads
-`avatar-actions.glb`: jump, climb, district gestures and idle variations, as an animation-only file.
+`avatar.glb` holds the core clips (idle, walk, run, wave). `avatar-actions.glb` is an animation-only file
+with the rest: jump, climb, gestures, sitting and idle variations, used by explore mode and by the home
+page's poses (it loads after the avatar, so it never delays the first paint).
 
 Clip names are set in `data/avatar.ts`. The source characters are stockier than a real person, so the
 script pulls the arms in slightly (`armsIn`) and relaxes clenched fingers.

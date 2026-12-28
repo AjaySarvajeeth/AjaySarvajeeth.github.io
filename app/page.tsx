@@ -235,8 +235,8 @@ export default function Home() {
           <div data-scene-slot="hero" className="relative h-[460px] sm:h-[560px] md:h-full md:min-h-[560px]">
             <HeroFallback />
             <SceneHint>
-              <span className="[@media(hover:none)]:hidden">move your cursor · click the avatar to wave</span>
-              <span className="hidden [@media(hover:none)]:inline">tap the avatar to wave</span>
+              <span className="[@media(hover:none)]:hidden">move your cursor · click the avatar (again)</span>
+              <span className="hidden [@media(hover:none)]:inline">tap the avatar (again)</span>
             </SceneHint>
           </div>
         </div>
@@ -257,7 +257,7 @@ export default function Home() {
       </section>
 
       {/* ABOUT */}
-      <Section id="about" index="01" title="About" subtitle={profile.summary}>
+      <Section id="about" index="01" title="About" subtitle={profile.summary} slot="about">
         <div className="grid gap-5 md:grid-cols-2">
           <Reveal variant="slide-right">
             <SignatureWork />
@@ -408,6 +408,7 @@ export default function Home() {
         index="05"
         title="Certifications"
         subtitle="Breadth across agentic AI, cloud architecture, analytics and service management."
+        slot="certs"
       >
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {profile.certifications.map((c, i) => (

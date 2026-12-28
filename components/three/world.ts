@@ -28,6 +28,22 @@ export type Params = {
 
 type Vec3 = [number, number, number]
 
+/** What the avatar does when it stands still at a station (see Avatar.tsx) */
+export type PoseMode = 'hero' | 'sit' | 'present' | 'open' | 'contact'
+
+export type Pose = {
+  mode: PoseMode
+  /** Where the avatar stands; defaults to the walking line (x 0, `lead` ahead of the camera) */
+  at?: [number, number]
+  /** Pin the avatar to this horizontal screen position (NDC, -1 = left edge) at the pose's depth,
+   * so it stays beside the content whatever the aspect ratio (overrides `at`'s x) */
+  screenX?: number
+  /** Facing while idle here (0 = toward +z); the camera when omitted */
+  yaw?: number
+  /** Only on wide layouts (portrait screens have no room beside the content) */
+  wideOnly?: boolean
+}
+
 export type StationDef = {
   name: string
   section?: string
@@ -45,6 +61,7 @@ export type StationDef = {
   lead?: number
   /** Params used when the slot isn't laid out (narrow screens) and the station falls back to `section` */
   ambient?: Params
+  pose?: Pose
 }
 
 export const HERO_POS = new THREE.Vector3(0, 0, 0)
@@ -54,6 +71,13 @@ export const GALAXY_POS = new THREE.Vector3(0, 1.3, -35)
 export const PANELS_POS = new THREE.Vector3(0, 1.3, -21)
 /** The avatar walks this far ahead of the (unshaken) station camera, so it lands on each platform */
 export const WALK_LEAD = 5.4
+/** About: the avatar sits on a holo-bench here, beside the section heading */
+export const BENCH_POS = new THREE.Vector3(0, 0, -8.6)
+/** Projects: the avatar presents from beside the carousel (x follows the aspect ratio, see Pose.screenX) */
+export const PRESENTER_POS = new THREE.Vector3(-3.2, 0, -22.4)
+/** Certifications: a capsule the avatar opens on the way to Contact */
+export const CAPSULE_POS = new THREE.Vector3(0.95, 0, -61.6)
+export const CERTS_STAND = new THREE.Vector3(0.35, 0, -61.95)
 
 const hidden = { avatar: 0, stage: 0, net: 0, galaxy: 0, rail: 0, panels: 0 }
 
@@ -64,15 +88,20 @@ export const STATIONS: StationDef[] = [
     camera: [0, 1.25, 5.4],
     compactCamera: [0, 1.3, 7.0],
     target: [0, 1.0, 0],
-    params: { ...hidden, avatar: 1, stage: 1, net: 1, veilBase: 0, veilOut: 0.6 }
+    params: { ...hidden, avatar: 1, stage: 1, net: 1, veilBase: 0, veilOut: 0.6 },
+    pose: { mode: 'hero' }
   },
   {
+    // Wide screens: the avatar sits on a bench beside the About heading; otherwise an ambient drift
     name: 'about',
+    slot: 'about',
     section: 'about',
-    camera: [0.5, 1.75, -1.2],
-    target: [0, 1.25, -12],
-    params: { ...hidden, net: 1, veilBase: 0.45, veilOut: 0 },
-    arc: 0.9
+    camera: [-0.45, 1.55, -1.0],
+    target: [0, 0.72, -8.6],
+    params: { ...hidden, avatar: 1, net: 0.8, veilBase: 0, veilOut: 0.5 },
+    ambient: { ...hidden, net: 1, veilBase: 0.45, veilOut: 0 },
+    pose: { mode: 'sit', at: [BENCH_POS.x, BENCH_POS.z] },
+    arc: 0.6
   },
   {
     name: 'projects',
@@ -80,7 +109,8 @@ export const STATIONS: StationDef[] = [
     camera: [0, 1.4, -13.4],
     compactCamera: [0, 1.4, -13.1],
     target: [0, 1.3, -21],
-    params: { ...hidden, net: 0.35, panels: 1, veilBase: 0, veilOut: 0.55 },
+    params: { ...hidden, avatar: 1, net: 0.35, panels: 1, veilBase: 0, veilOut: 0.55 },
+    pose: { mode: 'present', at: [PRESENTER_POS.x, PRESENTER_POS.z], screenX: -0.83, yaw: 0.6, wideOnly: true },
     arc: 0.4
   },
   {
@@ -123,13 +153,16 @@ export const STATIONS: StationDef[] = [
     arc: 0
   },
   {
-    // The avatar strides on down the rail and dissolves, then rebuilds on the Contact platform
+    // Wide screens: the avatar opens a capsule beside the Certifications heading, then walks on to Contact.
+    // Narrower layouts: it strides on down the rail and dissolves, then rebuilds on the Contact platform.
     name: 'certifications',
+    slot: 'certs',
     section: 'certifications',
-    camera: [-0.8, 1.7, -54.5],
-    target: [0.4, 0.9, -66],
-    lead: 8,
-    params: { ...hidden, rail: 0.6, veilBase: 0.5, veilOut: 0 },
+    camera: [1.0, 1.55, -52.8],
+    target: [0.4, 0.95, -62.2],
+    params: { ...hidden, avatar: 1, rail: 0.35, veilBase: 0, veilOut: 0.5 },
+    ambient: { ...hidden, rail: 0.6, veilBase: 0.5, veilOut: 0 },
+    pose: { mode: 'open', at: [CERTS_STAND.x, CERTS_STAND.z] },
     arc: 0.4
   },
   {
@@ -139,6 +172,7 @@ export const STATIONS: StationDef[] = [
     compactCamera: [0, 1.3, -58.6],
     target: [0, 1.0, -66],
     params: { ...hidden, avatar: 1, stage: 1, veilBase: 0, veilOut: 0.5 },
+    pose: { mode: 'contact' },
     arc: 0.5
   }
 ]
@@ -150,6 +184,8 @@ export type MeasuredStation = {
   key: number
   /** Slot element; its box is read live each frame (it may be sticky) */
   el: HTMLElement | null
+  /** The slot was laid out (false: the station fell back to its section) */
+  slotted: boolean
 }
 
 /** Reads station positions from the DOM; call on resize / layout changes, not every frame. */
@@ -167,9 +203,9 @@ export function measureStations(): MeasuredStation[] {
         const stickTop = parseFloat(getComputedStyle(el).top) || 0
         const start = column.top + sy - stickTop
         const end = column.bottom + sy - r.height - stickTop
-        out.push({ def, params: def.params, key: def.sticky === 'start' ? start : end, el })
+        out.push({ def, params: def.params, key: def.sticky === 'start' ? start : end, el, slotted: true })
       } else {
-        out.push({ def, params: def.params, key: r.top + sy + r.height / 2 - vh / 2, el })
+        out.push({ def, params: def.params, key: r.top + sy + r.height / 2 - vh / 2, el, slotted: true })
       }
     } else if (def.section && !(def.slot && def.sticky === 'end')) {
       const section = document.getElementById(def.section)
@@ -178,7 +214,8 @@ export function measureStations(): MeasuredStation[] {
         def,
         params: (def.slot && def.ambient) || def.params,
         key: section.getBoundingClientRect().top + sy - vh * 0.2,
-        el: null
+        el: null,
+        slotted: !def.slot
       })
     }
   }
@@ -207,8 +244,14 @@ export const world = {
     /** Smoothed ground speed (units/s), drives idle → walk → run */
     speed: 0,
     /** Standing still on the hero or contact platform, facing the camera */
-    home: true
+    home: true,
+    /** Pose of the station the avatar has arrived at (null while walking between them) */
+    mode: 'hero' as PoseMode | null,
+    /** Set by the avatar while it turns to something (a gesture); overrides the idle facing */
+    face: null as number | null
   },
+  /** Posed stations active on the current layout (e.g. no bench or capsule on phones) */
+  poses: new Set<PoseMode>(),
   /** Project whose case study is open (the camera holds in front of its screen); null on the home page */
   caseIndex: null as number | null,
   /** 0 → scroll-driven home world, 1 → parked in front of the case study's screen */
