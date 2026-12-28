@@ -32,6 +32,12 @@ const GRAVITY = 24
 const WALK_CLIP_SPEED = 1.45
 const RUN_CLIP_SPEED = 3.9
 const CAM = { minDist: 2.6, maxDist: 13, minPitch: 0.04, maxPitch: 1.25 }
+// Mouse look: the cursor's position swings the view around the avatar (up to LOOK_YAW either side);
+// near the left/right edges the camera keeps turning, so a mouse alone can look all the way round
+const LOOK_YAW = 0.7
+const LOOK_PITCH = 0.22
+const EDGE = 0.78
+const EDGE_TURN = 1.7
 
 const dampAngle = (a: number, b: number, lambda: number, dt: number) => {
   const d = Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -140,6 +146,9 @@ export function Player({ reducedMotion, onOpen }: Props) {
     travelled: 0,
     last: new THREE.Vector3(pose.x, BODY_Y, pose.z),
     cam: { yaw: pose.camYaw, pitch: 0.32, dist: 7.2, target: new THREE.Vector3(pose.x, 1.5, pose.z), ready: false },
+    // Cursor in -1..1 (y down) while a mouse hovers the scene, and the smoothed look offset it drives
+    hover: { x: 0, y: 0, on: false },
+    look: { yaw: 0, pitch: 0 },
     nearId: null as string | null,
     hologram: false,
     holoAt: -10
@@ -187,7 +196,16 @@ export function Player({ reducedMotion, onOpen }: Props) {
     }
     const move = (e: PointerEvent) => {
       const p = pointers.get(e.pointerId)
-      if (!p) return
+      if (!p) {
+        // Hovering mouse (not over HUD controls, not mid-drag) steers the view
+        const h = st.current.hover
+        if (e.pointerType === 'mouse' && pointers.size === 0 && e.target === el) {
+          h.x = (e.clientX / window.innerWidth) * 2 - 1
+          h.y = (e.clientY / window.innerHeight) * 2 - 1
+          h.on = true
+        }
+        return
+      }
       const cam = st.current.cam
       if (pointers.size === 2) {
         p.x = e.clientX
@@ -213,12 +231,19 @@ export function Player({ reducedMotion, onOpen }: Props) {
       const cam = st.current.cam
       cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 60) * 0.0025), CAM.minDist, CAM.maxDist)
     }
+    const leave = () => {
+      st.current.hover.on = false
+    }
+    document.documentElement.addEventListener('pointerleave', leave)
+    window.addEventListener('blur', leave)
     el.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: false })
     return () => {
+      document.documentElement.removeEventListener('pointerleave', leave)
+      window.removeEventListener('blur', leave)
       el.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
@@ -245,7 +270,8 @@ export function Player({ reducedMotion, onOpen }: Props) {
     if (!b || !c) return
     const dt = world.timestep
     const s = st.current
-    const yaw = s.cam.yaw
+    // Forward is wherever the camera is looking, including the mouse-look offset
+    const yaw = s.cam.yaw + s.look.yaw
     const fwd = { x: -Math.sin(yaw), z: -Math.cos(yaw) }
     const right = { x: Math.cos(yaw), z: -Math.sin(yaw) }
     const pos = b.translation()
@@ -361,7 +387,7 @@ export function Player({ reducedMotion, onOpen }: Props) {
     live.pos.y = feet.y
     live.pos.z = feet.z
     live.yaw = s.yaw
-    live.camYaw = s.cam.yaw
+    live.camYaw = s.cam.yaw + s.look.yaw
     s.travelled += Math.min(1, feet.distanceTo(s.last))
     s.last.copy(feet)
     if (s.travelled > 4) exploreStore.unlock('first-steps')
@@ -416,12 +442,21 @@ export function Player({ reducedMotion, onOpen }: Props) {
 
     // --- third-person camera with scenery collision
     const cam = s.cam
+    const h = s.hover
+    const hx = h.on ? h.x : 0
+    const hy = h.on ? h.y : 0
+    s.look.yaw = THREE.MathUtils.damp(s.look.yaw, -hx * LOOK_YAW, 4, dt)
+    s.look.pitch = THREE.MathUtils.damp(s.look.pitch, hy * LOOK_PITCH, 4, dt)
+    // Keep turning while the cursor rests near a side edge (not down by the minimap or joystick)
+    if (h.on && Math.abs(hx) > EDGE && Math.abs(hy) < 0.65) cam.yaw -= Math.sign(hx) * ((Math.abs(hx) - EDGE) / (1 - EDGE)) * EDGE_TURN * dt
+    const viewYaw = cam.yaw + s.look.yaw
+    const viewPitch = THREE.MathUtils.clamp(cam.pitch + s.look.pitch, CAM.minPitch, CAM.maxPitch)
     tmp.want.set(feet.x, feet.y + 1.45, feet.z)
     if (!cam.ready) cam.target.copy(tmp.want)
     else cam.target.x = THREE.MathUtils.damp(cam.target.x, tmp.want.x, 10, dt)
     cam.target.y = cam.ready ? THREE.MathUtils.damp(cam.target.y, tmp.want.y, 6, dt) : tmp.want.y
     cam.target.z = cam.ready ? THREE.MathUtils.damp(cam.target.z, tmp.want.z, 10, dt) : tmp.want.z
-    tmp.d.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch))
+    tmp.d.set(Math.sin(viewYaw) * Math.cos(viewPitch), Math.sin(viewPitch), Math.cos(viewYaw) * Math.cos(viewPitch))
     let dist = cam.dist
     const hit = world.castRay(
       new rapier.Ray(cam.target, tmp.d),

@@ -252,7 +252,8 @@ function Help({ onClose }: { onClose: () => void }) {
     ['Shift', 'run'],
     ['Click the ground', 'walk there'],
     ['Click anything glowing', 'go and open it'],
-    ['Drag · scroll', 'look around · zoom'],
+    ['Move the mouse', 'look around (edges keep turning)'],
+    ['Drag · scroll', 'orbit · zoom'],
     ['E / Enter', 'interact'],
     ['F', 'wave'],
     ['H', 'this help']
