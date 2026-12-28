@@ -427,7 +427,7 @@ export function ProjectHolos({ animate, lite }: { animate: boolean; lite: boolea
       panel.focus = animate ? THREE.MathUtils.damp(panel.focus, lit ? 1 : 0, 6, dt) : lit ? 1 : 0
       // Neighbours fade away during a dive and while parked on a case study
       const solo = Math.max(flight ? fp : 0, world.caseBlend)
-      panel.fade = (1 - THREE.MathUtils.smoothstep(a, 1.3, 1.85)) * (isFlight ? 1 : 1 - solo)
+      panel.fade = (1 - THREE.MathUtils.smoothstep(a, 1.3, 1.85)) * (isFlight ? 1 - world.caseDim : 1 - solo)
 
       const u = panel.material.uniforms
       u.uTime.value = t
@@ -445,7 +445,7 @@ export function ProjectHolos({ animate, lite }: { animate: boolean; lite: boolea
     })
 
     if (halo.current) {
-      haloMaterial.opacity = 0.1 * s.vis
+      haloMaterial.opacity = 0.1 * s.vis * (1 - world.caseDim)
       halo.current.position.set(0, 0, -0.6)
     }
   })

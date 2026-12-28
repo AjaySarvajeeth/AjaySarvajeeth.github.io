@@ -228,6 +228,11 @@ function TimelineDriver({ animate, active, route }: { animate: boolean; active: 
       const scroll = a && b ? lerp(pv(a, k), pv(b, k), e) : CASE_PARAMS[k]
       world.params[k] = lerp(scroll, CASE_PARAMS[k], cm)
     }
+    // Case studies: once the dive lands, the screen recedes behind the page (which shows the same
+    // screenshot), then fades out as you read on so it never competes with the text
+    const read = onCase ? (0.75 + 0.25 * THREE.MathUtils.smoothstep(sy, 0, vh * 0.5)) * cm : 0
+    world.caseDim = animate ? THREE.MathUtils.damp(world.caseDim, read, 3, dt) : read
+    world.params.veilBase = lerp(world.params.veilBase, 0.95, world.caseDim)
     if (cm > 0) world.veilRect.lerp(tmp.rectA.set(0, 0, 1, 1), cm)
     if (dive > 0) {
       for (const k of ['avatar', 'stage', 'galaxy', 'rail', 'veilOut'] as const) world.params[k] *= 1 - dive

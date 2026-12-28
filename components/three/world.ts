@@ -256,6 +256,8 @@ export const world = {
   caseIndex: null as number | null,
   /** 0 → scroll-driven home world, 1 → parked in front of the case study's screen */
   caseBlend: 0,
+  /** How far the parked case-study screen has faded behind the page (1 = gone) */
+  caseDim: 0,
   /** Fly-into-a-project-screen transition; null while scroll drives the camera */
   flight: null as null | { slug: string; index: number; start: number },
   velocity: new THREE.Vector3(),
