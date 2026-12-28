@@ -53,6 +53,9 @@ NEON = {
     'amber': (0.98, 0.75, 0.14),
     'pink': (0.96, 0.45, 0.71),
     'white': (0.85, 0.95, 1.0),
+    'ivory': (0.62, 0.62, 0.58),
+    'warm': (0.62, 0.42, 0.2),
+    'cyanDim': (0.05, 0.3, 0.34),
     'sky': (0.22, 0.74, 0.97),
 }
 SKILL_COLORS = ['#22d3ee', '#a78bfa', '#f0abfc', '#34d399', '#60a5fa', '#fbbf24']
@@ -131,8 +134,12 @@ class Builder:
                 continue
             face.material_index = idx
             if self.col is not None and color is not None:
+                rgb = color
+                if callable(color):
+                    nn = (-n if flip else n).normalized()
+                    rgb = color(nn, c)
                 for loop in face.loops:
-                    loop[self.col] = (*color, 1.0)
+                    loop[self.col] = (*rgb, 1.0)
             out.append(face)
         return out
 
@@ -336,21 +343,6 @@ def build_island():
                       'indices': tris + [[SEG, SEG + i + 1, SEG + i] for i in range(1, SEG - 1)] +
                       [t for i in range(SEG) for t in ([i, SEG + i, (i + 1) % SEG], [(i + 1) % SEG, SEG + i, SEG + (i + 1) % SEG])]})
 
-    # Rim: a glowing band around the edge and a lip
-    rim = []
-    for i in range(SEG + 1):
-        x, z = OUTLINE[i % SEG]
-        L = math.hypot(x, z)
-        rim.append((x - x / L * 0.0, 0.02, z - z / L * 0.0))
-        rim.append((x - x / L * 0.18, 0.02, z - z / L * 0.18))
-    NEONB.add(rim, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(SEG)], NEON_MATS['cyan'], color=NEON['cyan'], up=True)
-    side = []
-    for i in range(SEG + 1):
-        x, z = OUTLINE[i % SEG]
-        side.append((x * 1.001, -0.12, z * 1.001))
-        side.append((x * 1.001, -0.2, z * 1.001))
-    NEONB.add(side, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(SEG)], NEON_MATS['violet'], color=NEON['violet'])
-
     # Underside: a faceted rock cone, shaded by fake light baked into vertex colours
     rings = [(0.985, -SLAB), (0.9, -2.2), (0.72, -4.6), (0.5, -7.6), (0.28, -10.6), (0.1, -13.2)]
     pts = []
@@ -362,14 +354,14 @@ def build_island():
             row.append((x * s * j, y + (0 if k == 0 else random.uniform(-0.5, 0.5)), z * s * j))
         pts.append(row)
     tip = (random.uniform(-1, 1), -15.5, random.uniform(-1, 1))
-    rock_faces(pts, tip, (0.07, 0.075, 0.11), (0.012, 0.01, 0.03))
+    rock_faces(pts, tip, EARTH_TOP, EARTH_BOTTOM)
 
-    # Crystals hanging under the island
-    for i in range(14):
+    # A few crystals still glint in the rock underneath
+    for i in range(6):
         a = random.uniform(0, 2 * math.pi)
         r = random.uniform(8, 24)
         y = -random.uniform(1.4, 6) * (1 - r / 32) - 1.2
-        crystal((r * math.cos(a), y, r * math.sin(a)), random.uniform(0.25, 0.6), random.choice(['cyan', 'violet', 'sky']))
+        crystal((r * math.cos(a), y, r * math.sin(a)), random.uniform(0.25, 0.5), random.choice(['violet', 'sky']))
 
 
 def rock_faces(rings, tip, top_col, bot_col, light=(0.4, 0.8, 0.45), cx=0.0, cz=0.0):
@@ -385,8 +377,9 @@ def rock_faces(rings, tip, top_col, bot_col, light=(0.4, 0.8, 0.45), cx=0.0, cz=
         t = (cy - y1) / ((y0 - y1) or 1)
         base = [bot_col[i] + (top_col[i] - bot_col[i]) * t for i in range(3)]
         lit = 0.55 + 0.6 * max(0.0, abs(nrm.dot(lv)))
+        # faint violet bounce from the dusk sky on the upper rock
         rim = 0.25 * max(0.0, 1 - abs(nrm.y)) * t
-        return (base[0] * lit + rim * 0.04, base[1] * lit + rim * 0.12, base[2] * lit + rim * 0.2)
+        return (base[0] * lit + rim * 0.05, base[1] * lit + rim * 0.03, base[2] * lit + rim * 0.08)
 
     for k in range(len(rings) - 1):
         for i in range(n):
@@ -414,22 +407,271 @@ def satellite(c, radius, neon):
         a = 2 * math.pi * i / seg
         r = radius * (1 + random.uniform(-0.12, 0.12))
         top.append((c[0] + r * math.cos(a), c[1], c[2] + r * math.sin(a)))
-    ROCK.add(top, [tuple(range(seg))], M_DARK, up=True, color=(0.05, 0.055, 0.08))
+    ROCK.add(top, [tuple(range(seg))], M_DARK, up=True, color=(0.035, 0.06, 0.022))
     rings = [top]
     for s, dy in ((0.85, -radius * 0.45), (0.55, -radius * 0.95), (0.25, -radius * 1.4)):
         rings.append([(c[0] + (p[0] - c[0]) * s * random.uniform(0.9, 1.1), c[1] + dy + random.uniform(-0.3, 0.3),
                        c[2] + (p[2] - c[2]) * s * random.uniform(0.9, 1.1)) for p in top])
-    rock_faces(rings, (c[0], c[1] - radius * 1.9, c[2]), (0.06, 0.065, 0.1), (0.01, 0.01, 0.025), cx=c[0], cz=c[2])
-    ring = []
-    for i in range(seg + 1):
-        p = top[i % seg]
-        ring.append((p[0], c[1] + 0.02, p[2]))
-        ring.append((c[0] + (p[0] - c[0]) * 0.93, c[1] + 0.02, c[2] + (p[2] - c[2]) * 0.93))
-    NEONB.add(ring, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(seg)], NEON_MATS[neon], color=neon_color(neon), up=True)
-    for _ in range(3):
+    rock_faces(rings, (c[0], c[1] - radius * 1.9, c[2]), EARTH_TOP, EARTH_BOTTOM, cx=c[0], cz=c[2])
+    for _ in range(max(1, int(radius / 2.2))):
         a = random.uniform(0, 2 * math.pi)
-        r = random.uniform(0, radius * 0.5)
-        crystal((c[0] + r * math.cos(a), c[1] + 0.1, c[2] + r * math.sin(a)), random.uniform(0.3, 0.7), neon)
+        r = random.uniform(0, radius * 0.45)
+        tree((c[0] + r * math.cos(a), c[1], c[2] + r * math.sin(a)), random.uniform(3, 4.5), collide=False)
+    for _ in range(4):
+        a = random.uniform(0, 2 * math.pi)
+        r = random.uniform(radius * 0.4, radius * 0.8)
+        bush((c[0] + r * math.cos(a), c[1], c[2] + r * math.sin(a)), random.uniform(0.4, 0.7))
+
+
+# ---------------------------------------------------------------- nature
+# Lit in three.js (flat-shaded Lambert with vertex colours): trunks, rocks, flowers; leaves sway in the wind
+NATURE = Builder('nature', coloured=True)
+FOLIAGE = Builder('foliage', coloured=True)
+WATER = Builder('water')
+FALLS = Builder('falls')
+M_NATURE = material('nature', (0.06, 0.08, 0.04), 0.85)
+M_WATER = material('water', (0.01, 0.03, 0.05), 0.1)
+EARTH_TOP = (0.075, 0.058, 0.042)
+EARTH_BOTTOM = (0.018, 0.015, 0.02)
+
+LEAF = [(0.03, 0.085, 0.028), (0.045, 0.1, 0.03), (0.024, 0.07, 0.036), (0.06, 0.095, 0.026)]
+PINE = [(0.018, 0.055, 0.035), (0.022, 0.065, 0.04)]
+BARK = (0.07, 0.045, 0.03)
+STONE = (0.075, 0.072, 0.068)
+MOSS = (0.04, 0.075, 0.028)
+FLOWERS = [(0.55, 0.12, 0.25), (0.62, 0.46, 0.06), (0.6, 0.6, 0.55), (0.3, 0.14, 0.55)]
+
+PATHS = [((0, -7), (0, -13.5)), ((7, 0), (13, 2.4)), ((-7, 0), (-14.4, 0)), ((0, 7), (0, 10)),
+         ((5, 5), (9.6, 10.6)), ((-5, 5), (-8.7, 11.8)), ((-0.9, 16.5), (-3.4, 14.8))]
+
+
+def vary(c, k=0.18):
+    f = 1 + random.uniform(-k, k)
+    return tuple(v * f for v in c)
+
+
+def shaded(base, k=0.16, up_boost=0.35):
+    """Per-face colour: random variation plus lighter tops (reads as sky light on low-poly)."""
+    def fn(n, _c):
+        f = (1 + random.uniform(-k, k)) * (0.85 + up_boost * max(0.0, n.y))
+        return tuple(v * f for v in base)
+    return fn
+
+
+def blob(center, radius, squash=0.85, jit=0.14, subdiv=1):
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=1.0)
+    bm.verts.index_update()
+    verts = []
+    for v in bm.verts:
+        k = radius * (1 + random.uniform(-jit, jit))
+        verts.append((center[0] + v.co.x * k, center[1] + v.co.z * k * squash, center[2] + v.co.y * k))
+    faces = [tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return verts, faces
+
+
+def cone(builder, base, r0, r1, h, seg, color, yaw=0.0):
+    verts = []
+    for y, r in ((0, r0), (h, r1)):
+        for i in range(seg):
+            a = yaw + 2 * math.pi * i / seg
+            verts.append((base[0] + r * math.cos(a), base[1] + y, base[2] + r * math.sin(a)))
+    faces = [(i, seg + i, seg + (i + 1) % seg, (i + 1) % seg) for i in range(seg)]
+    if r1 > 1e-4:
+        faces.append(tuple(range(seg, 2 * seg)))
+    else:
+        verts = verts[:seg] + [(base[0], base[1] + h, base[2])]
+        faces = [(i, seg, (i + 1) % seg) for i in range(seg)]
+    mid = Vector((base[0], base[1] + h * 0.35, base[2]))
+    builder.add(verts, faces, M_NATURE, inside=lambda c: Vector((mid.x, min(c.y, mid.y), mid.z)), color=color)
+
+
+def tree(p, h, collide=True, pine=None):
+    pine = random.random() < 0.3 if pine is None else pine
+    lean = (random.uniform(-0.15, 0.15), random.uniform(-0.15, 0.15))
+    trunk_h = h * (0.35 if pine else 0.5)
+    cone(NATURE, p, 0.16 + h * 0.025, 0.08, trunk_h + 0.3, 6, shaded(BARK, 0.1, 0.1), random.uniform(0, 6))
+    if pine:
+        col = random.choice(PINE)
+        for k, (y0, r) in enumerate(((0.28, 0.42), (0.5, 0.33), (0.7, 0.22))):
+            base = (p[0] + lean[0] * k * 0.3, p[1] + h * y0, p[2] + lean[1] * k * 0.3)
+            cone(FOLIAGE, base, h * r, 0, h * 0.34, 7, shaded(col, 0.12, 0.4), random.uniform(0, 6))
+    else:
+        col = random.choice(LEAF)
+        top = (p[0] + lean[0], p[1] + trunk_h + h * 0.22, p[2] + lean[1])
+        r0 = h * 0.26
+        for dx, dy, dz, s in ((0, 0, 0, 1.0), (0.55, -0.25, 0.2, 0.72), (-0.45, -0.18, -0.35, 0.78), (0.1, 0.45, -0.1, 0.66)):
+            c = (top[0] + dx * r0, top[1] + dy * r0, top[2] + dz * r0)
+            v, f = blob(c, r0 * s)
+            FOLIAGE.add(v, f, M_NATURE, inside=lambda _c, c=c: Vector(c), color=shaded(vary(col, 0.1)))
+    if collide:
+        collide_cyl(p, 0.35, trunk_h + 0.5)
+
+
+def bush(p, s):
+    col = random.choice(LEAF)
+    for _ in range(random.randint(2, 3)):
+        c = (p[0] + random.uniform(-0.4, 0.4) * s, p[1] + s * 0.45, p[2] + random.uniform(-0.4, 0.4) * s)
+        v, f = blob(c, s * random.uniform(0.55, 0.8), squash=0.7, jit=0.2)
+        FOLIAGE.add(v, f, M_NATURE, inside=lambda _c, c=c: Vector(c), color=shaded(vary(col, 0.12)))
+
+
+def stone(p, s, collide=True):
+    c = (p[0], p[1] + s * 0.25, p[2])
+    v, f = blob(c, s, squash=random.uniform(0.45, 0.7), jit=0.28, subdiv=1)
+
+    def col(n, _c):
+        base = MOSS if n.y > 0.55 else STONE
+        return tuple(x * (0.8 + 0.4 * random.random()) * (0.85 + 0.3 * max(0.0, n.y)) for x in base)
+    NATURE.add(v, f, M_NATURE, inside=lambda _c: Vector(c), color=col)
+    if collide and s > 0.45:
+        collide_cyl(p, s * 0.85, s * 0.9)
+
+
+def flowers(p):
+    col = random.choice(FLOWERS)
+    for _ in range(random.randint(4, 8)):
+        q = (p[0] + random.uniform(-0.7, 0.7), p[1], p[2] + random.uniform(-0.7, 0.7))
+        h = random.uniform(0.18, 0.34)
+        NATURE.add([(q[0] - 0.008, 0, q[2]), (q[0] + 0.008, 0, q[2]), (q[0], h, q[2])], [(0, 1, 2)], M_NATURE,
+                   inside=lambda _c, q=q: Vector((q[0], 0, q[2] - 1)), color=(0.03, 0.07, 0.02))
+        s = random.uniform(0.04, 0.07)
+        pts = [(q[0], h + s, q[2]), (q[0] + s, h, q[2]), (q[0], h, q[2] + s), (q[0] - s, h, q[2]), (q[0], h, q[2] - s), (q[0], h - s * 0.6, q[2])]
+        NATURE.add(pts, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], M_NATURE,
+                   inside=lambda _c, q=q, h=h: Vector((q[0], h, q[2])), color=vary(col, 0.15))
+
+
+def path_dist(x, z):
+    best = 99.0
+    for (ax, az), (bx, bz) in PATHS:
+        dx, dz = bx - ax, bz - az
+        t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+        best = min(best, math.hypot(x - (ax + t * dx), z - (az + t * dz)))
+    return best
+
+
+def falls_origin():
+    pond = LAYOUT['pond']['pos']
+    a = math.atan2(pond[2], pond[0])
+    r = outline_radius(a)
+    return a, (r * math.cos(a), 0, r * math.sin(a))
+
+
+def blocked(x, z, clear):
+    """True where scenery would get in the way of a zone, path or sight line."""
+    R = math.hypot(x, z)
+    a = math.atan2(z, x)
+    near = lambda p, d: math.hypot(x - p[0], z - p[-1]) < d + clear
+    if R > outline_radius(a) - 1.5 or R < 8.6 + clear:
+        return True
+    if abs(R - 14.6) < 2.2 + clear and math.radians(-135) < a < math.radians(-45):
+        return True
+    if any(near(k['pos'], 4.6) for k in LAYOUT['kiosks']):
+        return True
+    if near(LAYOUT['garden']['center'], LAYOUT['garden']['radius'] + 1.2):
+        return True
+    wk = LAYOUT['walkway']
+    if wk['x'][0] - 1.6 - clear < x < wk['x'][1] + 1.6 + clear and wk['z'][0] - 1 < z < wk['z'][1] + 1:
+        return True
+    if any(near(pd['pos'], 2.0) for pd in LAYOUT['podiums']):
+        return True
+    if near(LAYOUT['portal']['pos'], 5.0) or near(LAYOUT['terminal']['pos'], 2.4) or near(LAYOUT['spawn']['pos'], 3.0):
+        return True
+    lo = LAYOUT['lookout']
+    if lo['min'][0] - 1.5 - clear < x < lo['max'][0] + 1.5 + clear and lo['min'][1] - 1.5 - clear < z < lo['ramp']['z'][1] + 1.5 + clear:
+        return True
+    if -8.5 - clear < x < 8.5 + clear and 13.2 - clear < z < 16.8 + clear:
+        return True
+    if path_dist(x, z) < 2.0 + clear:
+        return True
+    if any(near(p, 1.4) for p in LAYOUT['lamps']) or any(near(p, 1.8) for p in LAYOUT['cubes']) or any(near(p, 1.8) for p in LAYOUT['shards']):
+        return True
+    pond = LAYOUT['pond']
+    if near(pond['pos'], pond['radius'] + 1.0):
+        return True
+    _, o = falls_origin()
+    p0 = pond['pos']
+    dx, dz = o[0] - p0[0], o[2] - p0[2]
+    t = max(0.0, min(1.0, ((x - p0[0]) * dx + (z - p0[2]) * dz) / (dx * dx + dz * dz)))
+    if math.hypot(x - (p0[0] + t * dx), z - (p0[2] + t * dz)) < 1.6 + clear:
+        return True
+    return False
+
+
+def scatter(n, clear, spacing, placed, r_min=9.0, tries=6000):
+    out = []
+    for _ in range(tries):
+        if len(out) >= n:
+            break
+        r = math.sqrt(random.uniform(r_min ** 2, 29.5 ** 2))
+        a = random.uniform(0, 2 * math.pi)
+        x, z = r * math.cos(a), r * math.sin(a)
+        if blocked(x, z, clear) or any(math.hypot(x - q[0], z - q[2]) < spacing for q in placed + out):
+            continue
+        out.append((x, 0, z))
+    return out
+
+
+def build_pond():
+    pond = LAYOUT['pond']
+    c, R = pond['pos'], pond['radius']
+    seg = 40
+    rim = [R * (1 + 0.06 * math.sin(3 * i * 2 * math.pi / seg + 1) + 0.04 * math.cos(5 * i * 2 * math.pi / seg)) for i in range(seg)]
+    verts = [(c[0], 0.04, c[2])] + [(c[0] + rim[i] * math.cos(2 * math.pi * i / seg), 0.04, c[2] + rim[i] * math.sin(2 * math.pi * i / seg)) for i in range(seg)]
+    WATER.add(verts, [(0, 1 + i, 1 + (i + 1) % seg) for i in range(seg)], M_WATER, up=True)
+    # Stream to the edge, a slight meander
+    a, o = falls_origin()
+    ux, uz = math.cos(a), math.sin(a)
+    nx, nz = -uz, ux
+    start = math.hypot(c[0], c[2]) + R * 0.8
+    end = math.hypot(o[0], o[2]) + 0.05
+    sv = []
+    steps = 8
+    for i in range(steps + 1):
+        t = i / steps
+        d = start + (end - start) * t
+        wig = math.sin(t * math.pi * 2) * 0.35
+        w = 0.55 + 0.1 * t
+        cx, cz = ux * d + nx * wig, uz * d + nz * wig
+        sv += [(cx + nx * w, 0.035, cz + nz * w), (cx - nx * w, 0.035, cz - nz * w)]
+    WATER.add(sv, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(steps)], M_WATER, up=True)
+    # Waterfall: arcs out from the rim and thins into mist far below
+    fv = []
+    k = 14
+    for i in range(k + 1):
+        t = i / k
+        out = 0.1 + 2.4 * t ** 0.7
+        y = 0.03 - 16 * t ** 1.3
+        w = 0.62 + 0.9 * t
+        cx, cz = o[0] + ux * out, o[2] + uz * out
+        fv += [(cx + nx * w, y, cz + nz * w), (cx - nx * w, y, cz - nz * w)]
+    FALLS.add(fv, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(k)], M_WATER, inside=lambda q: Vector((0, q.y, 0)))
+    # Shore stones, leaving gaps for the stream
+    for i in range(22):
+        t = 2 * math.pi * i / 22
+        if abs(math.atan2(math.sin(t - a), math.cos(t - a))) < 0.35:
+            continue
+        rr = R * 1.06 + random.uniform(-0.1, 0.15)
+        stone((c[0] + rr * math.cos(t), 0, c[2] + rr * math.sin(t)), random.uniform(0.22, 0.42), collide=False)
+    COLLIDERS.append({'type': 'cyl', 'pos': [c[0], 0.6, c[2]], 'radius': round(R * 0.95, 3), 'halfHeight': 0.6, 'player': True})
+    point_light((c[0], 1.2, c[2]), (0.4, 0.75, 1.0), 25, 0.5)
+
+
+def build_nature():
+    build_pond()
+    trees = scatter(48, 1.2, 3.4, [], r_min=10)
+    for p in trees:
+        tree(p, random.uniform(3.2, 5.6))
+    rocks = scatter(26, 0.6, 2.2, trees, r_min=9)
+    for p in rocks:
+        stone(p, random.uniform(0.3, 0.85))
+    bushes = scatter(60, 0.3, 1.4, trees + rocks, r_min=9)
+    for p in bushes:
+        bush(p, random.uniform(0.35, 0.75))
+    for p in scatter(45, 0.1, 1.6, trees + rocks, r_min=8.8):
+        flowers(p)
+    print('nature', len(trees), 'trees', len(rocks), 'rocks', len(bushes), 'bushes')
 
 
 # ---------------------------------------------------------------- zones
@@ -455,11 +697,11 @@ def build_core():
         box(None, (p[0], 2.6, p[2]), (0.05, 4.0, 0.05), None, yaw=-a, neon='cyan')
     floor_ring(c, 2.4, 2.48, 'cyan', y=0.235)
     floor_ring(c, 1.8, 1.86, 'cyan', y=0.455)
-    point_light((c[0], 3.4, c[2]), NEON['cyan'], 380, 0.6)
-    point_light((c[0], 0.9, c[2]), NEON['cyan'], 90, 0.4)
+    point_light((c[0], 3.4, c[2]), NEON['cyan'], 220, 0.6)
+    point_light((c[0], 0.9, c[2]), NEON['cyan'], 60, 0.4)
     # Plaza inlays and benches
-    floor_ring(c, 6.95, 7.05, 'cyan')
-    floor_ring(c, 4.15, 4.2, 'sky')
+    floor_ring(c, 6.95, 7.05, 'cyanDim')
+    floor_ring(c, 4.15, 4.2, 'cyanDim')
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
         p = (5.6 * math.cos(a), 0, 5.6 * math.sin(a))
@@ -467,9 +709,9 @@ def build_core():
         box(PROPS, xf((0, 0.42, 0), p, yaw), (2.2, 0.12, 0.62), M_PANEL, yaw=yaw, collide=True)
         for s in (-0.85, 0.85):
             box(PROPS, xf((s, 0.18, 0), p, yaw), (0.12, 0.36, 0.5), M_DARK, yaw=yaw)
-        box(None, xf((0, 0.34, 0.27), p, yaw), (2.0, 0.03, 0.03), None, yaw=yaw, neon='sky')
+        box(None, xf((0, 0.34, 0.27), p, yaw), (2.0, 0.03, 0.03), None, yaw=yaw, neon='warm')
     sp = LAYOUT['spawn']['pos']
-    floor_ring(sp, 1.45, 1.55, 'cyan')
+    floor_ring(sp, 1.45, 1.55, 'cyanDim')
     floor_ring(sp, 0.9, 0.94, 'sky')
     point_light((sp[0], 0.6, sp[2]), NEON['cyan'], 30, 0.3)
 
@@ -490,7 +732,7 @@ def build_kiosks():
         for s in (-1.42, 1.42):
             collide_box(xf((s, 1.75, -0.25), p, yaw), (0.08, 1.75, 0.1), yaw)
         floor_ring(xf((0, 0, 1.9), p, yaw), 0.55, 0.6, 'cyan')
-        area_light(xf((0, 2.3, 0.4), p, yaw), NEON['cyan'], 90, 2.4, yaw)
+        area_light(xf((0, 2.3, 0.4), p, yaw), NEON['cyan'], 60, 2.4, yaw)
         # server racks behind each kiosk
         for j, s in enumerate((-0.75, 0.75)):
             rp = xf((s, 1.1, -2.6), p, yaw)
@@ -499,7 +741,7 @@ def build_kiosks():
                 box(None, xf((s - 0.3 + (row % 3) * 0.06, 0.4 + row * 0.26, -2.09), p, yaw), (0.22, 0.025, 0.02), None, yaw=yaw,
                     neon='cyan' if (row + j) % 3 else 'violet')
     # arc walkway lights
-    floor_ring((0, 0, 0), 13.9, 14.0, 'cyan', a0=math.radians(-130), a1=math.radians(-50), seg=40)
+    floor_ring((0, 0, 0), 13.9, 14.0, 'cyanDim', a0=math.radians(-130), a1=math.radians(-50), seg=40)
 
 
 def build_garden():
@@ -597,10 +839,10 @@ def build_lamps():
     for p in LAYOUT['lamps']:
         prism(PROPS, p, 0.16, 0.25, M_PANEL, seg=8, collide=False)
         prism(PROPS, (p[0], 0.25, p[2]), 0.06, 2.6, M_DARK, seg=6)
-        prism(None, (p[0], 2.85, p[2]), 0.16, 0.22, None, seg=8, neon='white')
+        prism(None, (p[0], 2.85, p[2]), 0.16, 0.22, None, seg=8, neon='warm')
         prism(PROPS, (p[0], 3.07, p[2]), 0.22, 0.06, M_DARK, seg=8)
         collide_cyl(p, 0.18, 3.1)
-        point_light((p[0], 2.75, p[2]), (0.55, 0.88, 1.0), 70, 0.12)
+        point_light((p[0], 2.75, p[2]), (1.0, 0.72, 0.42), 55, 0.12)
 
 
 def build_labels():
@@ -609,7 +851,7 @@ def build_labels():
     floor_text('EXPERIENCE', (-11.2, 0, 0), math.atan2(1, 0), 0.85, 'teal')
     floor_text('CERTIFICATIONS', (6.9, 0, 8.4), math.atan2(-0.6, -0.8), 0.6, 'amber')
     floor_text('CONTACT', (-6.7, 0, 9.4), math.atan2(0.55, -0.83), 0.7, 'pink')
-    floor_text('AJAY SARVAJEETH', (0, 0, 14.4), 0.0, 1.05, 'white')
+    floor_text('AJAY SARVAJEETH', (0, 0, 14.4), 0.0, 1.05, 'ivory')
     floor_text('AI / ML ENGINEER', (0, 0, 15.9), 0.0, 0.55, 'cyan')
 
 
@@ -628,73 +870,122 @@ def seg_dist(px, pz, a, b):
 
 
 def draw_ground():
+    """Ground albedo (linear, blender row order) and the grass mask (row 0 at z = -EXTENT)."""
     n = GROUND_RES
     t = (np.arange(n) + 0.5) / n
     px = -EXTENT + t * 2 * EXTENT
-    X, Z = np.meshgrid(px, px)  # row index = z (image v); flipped when written
-    col = np.zeros((n, n, 3), np.float32)
-    base = np.array([0.03, 0.035, 0.048], np.float32)
-    col[:] = base
-    # 2 m tiles with slight per-tile variation and thin grout
-    tx, tz = np.floor(X / 2), np.floor(Z / 2)
-    rnd = (np.sin(tx * 12.9898 + tz * 78.233) * 43758.5453) % 1
-    col *= (0.88 + 0.24 * rnd)[..., None]
-    gx = np.abs(((X + 1) % 2) - 1)
-    gz = np.abs(((Z + 1) % 2) - 1)
-    grout = (np.minimum(gx, gz) < 0.025)
-    col[grout] = [0.05, 0.065, 0.08]
+    X, Z = np.meshgrid(px, px)
+    R = np.hypot(X, Z)
+    ang = np.arctan2(Z, X)
+
+    # Grass: two scales of value noise in green with soil showing through in places
+    def noise(f, seed):
+        return (np.sin(X * f + seed) * np.cos(Z * f * 1.3 - seed * 0.7) + np.sin((X + Z) * f * 0.7 + seed * 2.1)) * 0.25 + 0.5
+    n1 = noise(0.35, 1.7)
+    n2 = noise(1.9, 4.2)
+    grass_c = np.array([0.032, 0.062, 0.022], np.float32)
+    col = grass_c * (0.7 + 0.45 * n1 + 0.2 * n2)[..., None]
+    soil = (n1 * 0.7 + n2 * 0.3) > 0.78
+    col[soil] = col[soil] * 0.4 + np.array([0.05, 0.04, 0.026], np.float32) * 0.6
 
     def paint(mask, c, k=1.0):
         col[mask] = col[mask] * (1 - k) + np.array(c, np.float32) * k
 
-    R = np.hypot(X, Z)
-    # paths
-    path_c = [0.052, 0.06, 0.075]
-    edge_c = [0.11, 0.15, 0.19]
-    w = 1.3
-    segs = [((0, -7), (0, -13.5)), ((7, 0), (13, 2.4)), ((-7, 0), (-14.4, 0)), ((0, 7), (0, 10)),
-            ((5, 5), (9.6, 10.6)), ((-5, 5), (-8.7, 11.8)), ((-0.9, 16.5), (-3.4, 14.8))]
+    # Paving: 1 m stone tiles only where people walk
+    tx, tz = np.floor(X), np.floor(Z)
+    rnd = (np.sin(tx * 12.9898 + tz * 78.233) * 43758.5453) % 1
+    gx = np.abs(((X + 0.5) % 1) - 0.5)
+    gz = np.abs(((Z + 0.5) % 1) - 0.5)
+    grout = np.minimum(gx, gz) < 0.02
+    stone = np.array([0.058, 0.056, 0.054], np.float32)
+    edge_c = [0.1, 0.098, 0.094]
+
     d = np.full_like(X, 99)
-    for a, b in segs:
+    for a, b in PATHS:
         d = np.minimum(d, seg_dist(X, Z, a, b))
-    ang = np.arctan2(Z, X)
+    w = 1.3
     arc = (np.abs(R - 14.6) < 1.5) & (ang > math.radians(-132)) & (ang < math.radians(-48))
-    on_path = (d < w) | arc
-    paint(on_path & ~grout, path_c)
-    paint(((np.abs(d - w) < 0.05) & ~arc) | ((np.abs(np.abs(R - 14.6) - 1.5) < 0.05) & (ang > math.radians(-132)) & (ang < math.radians(-48))), edge_c)
-    # experience walkway
+    paved = (d < w) | arc | (R < 7.0)
     wk = LAYOUT['walkway']
     walk = (X > wk['x'][0]) & (X < wk['x'][1]) & (Z > wk['z'][0]) & (Z < wk['z'][1])
-    paint(walk & ~grout, [0.045, 0.062, 0.066])
-    for zz in np.arange(wk['z'][0] + 1, wk['z'][1], 1.0):
-        paint(walk & (np.abs(Z - zz) < 0.03), [0.07, 0.11, 0.11])
-    # plaza: lighter disc with concentric rings and radial ribs
-    plaza = R < 7.0
-    paint(plaza & ~grout, [0.06, 0.068, 0.085])
-    for rr in (2.9, 5.0):
-        paint(np.abs(R - rr) < 0.04, edge_c)
+    paved |= walk
+    for k in LAYOUT['kiosks']:
+        kp, ky = k['pos'], k['yaw']
+        # pad under the kiosk and its racks
+        lx = (X - kp[0]) * math.cos(ky) - (Z - kp[2]) * math.sin(ky)
+        lz = (X - kp[0]) * math.sin(ky) + (Z - kp[2]) * math.cos(ky)
+        paved |= (np.abs(lx) < 1.9) & (lz > -3.4) & (lz < 2.6)
+    for pd in LAYOUT['podiums']:
+        paved |= np.hypot(X - pd['pos'][0], Z - pd['pos'][2]) < 1.3
+    pt = LAYOUT['portal']['pos']
+    paved |= np.hypot(X - pt[0], Z - pt[2]) < 4.2
+    tp = LAYOUT['terminal']['pos']
+    paved |= np.hypot(X - tp[0], Z - tp[2]) < 1.5
+    sp = LAYOUT['spawn']['pos']
+    paved |= np.hypot(X - sp[0], Z - sp[2]) < 2.0
+    paved |= (np.abs(X) < 8.6) & (Z > 13.3) & (Z < 16.6)
+    lo = LAYOUT['lookout']
+    under_lookout = (X > lo['min'][0] - 0.4) & (X < lo['max'][0] + 0.4) & (Z > lo['min'][1] - 0.4) & (Z < lo['max'][1] + 0.4)
+    ramp = (X > lo['ramp']['x'][0] - 0.3) & (X < lo['ramp']['x'][1] + 0.3) & (Z > lo['ramp']['z'][0]) & (Z < lo['ramp']['z'][1] + 0.6)
+    paved |= under_lookout | ramp
+
+    tile = stone * (0.85 + 0.3 * rnd)[..., None]
+    col[paved] = tile[paved]
+    paint(paved & grout, [0.04, 0.04, 0.04])
+    # Curbs where paving meets grass
+    edge = (((np.abs(d - w) < 0.06) & ~arc & (R > 7.0)) | ((np.abs(np.abs(R - 14.6) - 1.5) < 0.06) & arc)) & ~walk
+    paint(edge, edge_c)
+    # Plaza rings and ribs
+    for rr in (2.9, 5.0, 7.0):
+        paint(np.abs(R - rr) < 0.05, edge_c)
     rib = (np.abs(((ang + math.pi / 12) % (math.pi / 6)) - math.pi / 12) * R < 0.04) & (R > 4.2) & (R < 7)
     paint(rib, edge_c)
-    # zone floors
-    g = LAYOUT['garden']['center']
-    gr = np.hypot(X - g[0], Z - g[2])
-    paint((gr < LAYOUT['garden']['radius']) & ~grout, [0.055, 0.05, 0.08])
+    paint(walk & ~grout, [0.05, 0.058, 0.056])
+    for zz in np.arange(wk['z'][0] + 1, wk['z'][1], 1.0):
+        paint(walk & (np.abs(Z - zz) < 0.03), [0.07, 0.1, 0.095])
+    paint(np.hypot(X - pt[0], Z - pt[2]) < 4.2, [0.068, 0.055, 0.062], 0.5)
+    # Skills garden: stepping stones round the crystals, grass in between
     for cr in LAYOUT['garden']['crystals']:
         p = cr['pos']
-        paint(np.abs(np.hypot(X - p[0], Z - p[2]) - 1.0) < 0.03, [0.16, 0.12, 0.26])
-    for pd in LAYOUT['podiums']:
-        p = pd['pos']
-        paint(np.hypot(X - p[0], Z - p[2]) < 1.3, [0.07, 0.062, 0.05])
-    pt = LAYOUT['portal']['pos']
-    paint(np.hypot(X - pt[0], Z - pt[2]) < 4.2, [0.07, 0.05, 0.07])
-    lo = LAYOUT['lookout']
-    paint((X > lo['min'][0] - 0.4) & (X < lo['max'][0] + 0.4) & (Z > lo['min'][1] - 0.4) & (Z < lo['max'][1] + 0.4), [0.04, 0.05, 0.062])
-    # rim band following the outline
+        dd = np.hypot(X - p[0], Z - p[2])
+        paint(dd < 1.05, [0.062, 0.058, 0.066])
+        paint(np.abs(dd - 1.05) < 0.035, [0.12, 0.1, 0.16])
+        paved |= dd < 1.05
+    gc = LAYOUT['garden']['center']
+    paint(np.hypot(X - gc[0], Z - gc[2]) < 1.9, [0.062, 0.058, 0.066])
+    paved |= np.hypot(X - gc[0], Z - gc[2]) < 1.9
+
+    # Pond and stream beds
+    pond = LAYOUT['pond']
+    pc = pond['pos']
+    wet = np.hypot(X - pc[0], Z - pc[2]) < pond['radius'] * 1.12
+    a, o = falls_origin()
+    ux, uz = math.cos(a), math.sin(a)
+    along = X * ux + Z * uz
+    across = -X * uz + Z * ux
+    start = math.hypot(pc[0], pc[2])
+    wig = np.sin((along - start) / (math.hypot(o[0], o[2]) - start) * math.pi * 2) * 0.35
+    stream = (along > start) & (np.abs(across - (-pc[0] * uz + pc[2] * ux) - wig) < 0.85)
+    wet |= stream
+    paint(wet, [0.022, 0.026, 0.02])
+
+    # Soil lip at the island edge
     rim_r = np.vectorize(outline_radius)(ang)
-    paint((rim_r - R < 0.9) & (rim_r - R > 0), [0.08, 0.1, 0.13])
-    paint(np.abs(rim_r - R - 0.9) < 0.04, edge_c)
-    # image rows run bottom-up in blender (v = -z), the grid was drawn with row 0 at z = -EXTENT
-    return np.ascontiguousarray(np.flipud(col))
+    lip = (rim_r - R < 0.35) & (rim_r - R > -0.5)
+    paint(lip, [0.045, 0.034, 0.024])
+
+    grass = (rim_r - R > 0.45) & ~paved & ~wet
+    return np.ascontiguousarray(np.flipud(col)), grass
+
+
+def save_mask(mask, path, size=512):
+    step = mask.shape[0] // size
+    m = mask[::step, ::step].astype(np.float32)
+    rgb = np.repeat(m[..., None], 3, axis=2)
+    im = image_from(np.ascontiguousarray(np.flipud(rgb)), 'grass_mask')
+    im.file_format = 'PNG'
+    im.save(filepath=path)
+    print('wrote', path)
 
 
 def image_from(arr, name, encode=True):
@@ -733,7 +1024,7 @@ def setup_scene():
     sc.view_settings.view_transform = 'Standard'
     world = bpy.data.worlds.new('w')
     world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.014, 0.02, 0.04, 1)
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.02, 0.017, 0.04, 1)
     world.node_tree.nodes['Background'].inputs['Strength'].default_value = 1.0
     sc.world = world
     sun = bpy.data.lights.new('moon', 'SUN')
@@ -743,6 +1034,14 @@ def setup_scene():
     so = bpy.data.objects.new('moon', sun)
     so.rotation_euler = (math.radians(38), math.radians(-18), math.radians(28))
     sc.collection.objects.link(so)
+    # Low warm afterglow from the sunset side (three's -z)
+    dusk = bpy.data.lights.new('dusk', 'SUN')
+    dusk.energy = 0.18
+    dusk.color = (1.0, 0.55, 0.42)
+    dusk.angle = math.radians(8)
+    do = bpy.data.objects.new('dusk', dusk)
+    do.rotation_euler = (math.radians(78), 0, math.radians(180))
+    sc.collection.objects.link(do)
     for kind, pos, color, power, size, extra in LIGHTS:
         ld = bpy.data.lights.new('l', kind)
         ld.color = color
@@ -820,7 +1119,8 @@ def render_previews():
     sc.cycles.samples = 48
     sc.cycles.use_denoising = True
     sc.render.resolution_x, sc.render.resolution_y = 1280, 720
-    for name, pos, target in (('spawn', (0, 4.2, 19.5), (0, 1.2, 4)), ('aerial', (26, 26, 34), (0, -2, 0))):
+    for name, pos, target in (('spawn', (0, 4.2, 19.5), (0, 1.2, 4)), ('aerial', (26, 26, 34), (0, -2, 0)),
+                              ('pond', (-6, 5, 12), (3, 0, 22))):
         cam = bpy.data.cameras.new(name)
         cam.lens = 28
         co = bpy.data.objects.new(name, cam)
@@ -838,7 +1138,7 @@ def main():
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob)
     global M_GROUND
-    albedo = draw_ground()
+    albedo, grass = draw_ground()
     albedo_img = image_from(albedo, 'ground_albedo', encode=False)
     albedo_img.colorspace_settings.name = 'Linear Rec.709'
     M_GROUND = material('ground', (1, 1, 1), 0.55, 0.0, image=albedo_img)
@@ -853,6 +1153,7 @@ def main():
     build_lookout()
     build_lamps()
     build_labels()
+    build_nature()
     satellite((-44, -3, -26), 5.5, 'violet')
     satellite((47, 2, -14), 4.0, 'cyan')
     satellite((-20, 6, -52), 6.5, 'sky')
@@ -862,7 +1163,11 @@ def main():
     props = PROPS.build()
     neon = NEONB.build()
     rock = ROCK.build()
-    for ob in (neon, rock):
+    nature = NATURE.build()
+    foliage = FOLIAGE.build()
+    WATER.build()
+    FALLS.build()
+    for ob in (neon, rock, nature, foliage):
         ob.data.color_attributes.active_color = ob.data.color_attributes['Col']
     setup_scene()
 
@@ -878,12 +1183,13 @@ def main():
     light = blur(light, 2) / LM_SCALE
     save_webp(light, os.path.join(OUT, 'ground-light.webp'))
     save_webp(albedo, os.path.join(OUT, 'ground.webp'))
+    save_mask(grass, os.path.join(OUT, 'grass-mask.png'))
     atlas = bake(props, PROPS_RES, 'COMBINED', 'props_atlas')
     save_webp(blur(atlas, 1), os.path.join(OUT, 'props.webp'))
 
     # Export meshes only: materials are rebuilt in three.js from the baked textures
     for ob in bpy.data.objects:
-        ob.select_set(ob.name in ('ground', 'props', 'neon', 'rock'))
+        ob.select_set(ob.name in ('ground', 'props', 'neon', 'rock', 'nature', 'foliage', 'water', 'falls'))
     bpy.ops.export_scene.gltf(
         filepath=os.path.join(OUT, 'world.raw.glb'), export_format='GLB', use_selection=True,
         export_materials='NONE', export_normals=False, export_texcoords=True,

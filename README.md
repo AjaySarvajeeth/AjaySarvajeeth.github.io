@@ -53,8 +53,11 @@ assets load only on that route.
   gate per role, certification badges, a contact portal and a resume terminal, all read from `data/*`.
 - **Extras:** pushable data cubes, six hidden data shards, achievements saved in `localStorage`, and a
   hologram mode unlocked by finding every shard.
+- **Look:** a dusk-lit floating island: wind-swayed grass that parts as you walk (instanced, density by
+  quality tier), low-poly trees, rocks and flowers, a pond whose stream runs off the edge as a waterfall,
+  warm lamps, fireflies, and neon kept for the zones themselves.
 
-The island geometry, floor markings and baked lighting come from `scripts/world/build_world.py`. It reads
+The island geometry, nature placement, grass mask, floor markings and baked lighting come from `scripts/world/build_world.py`. It reads
 `components/explore/layout.json` (also used by the React scene) and writes the textures in
 `public/models/world/` and the physics shapes in `components/explore/colliders.json`. After moving zones or
 adding projects/roles/certifications beyond the existing slots, rebuild it (needs Blender 4.2+):

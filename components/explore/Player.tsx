@@ -69,6 +69,10 @@ function useAvatarRig() {
     const holo = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
     const uniforms = createHoloUniforms()
     uniforms.uRim.value = 1.8
+    // A soft lavender rim on the normal avatar so the dark suit reads against the dusk ground
+    const rim = createHoloUniforms()
+    rim.uRim.value = 0.55
+    rim.uRimColor.value.set('#cfc8ff')
     const fresh = (m: THREE.Material) => {
       const c = m.clone()
       delete c.userData.holo
@@ -93,6 +97,7 @@ function useAvatarRig() {
         }
         patchMaterial(m, uniforms)
       })
+      ;(Array.isArray(mats) ? mats : [mats]).forEach((m) => patchMaterial(m, rim))
       holo.set(mesh, h)
     })
     root.updateMatrixWorld(true)
@@ -499,7 +504,7 @@ export function Player({ reducedMotion, onOpen }: Props) {
             <circleGeometry args={[0.55, 32]} />
             <meshBasicMaterial color="#000000" transparent opacity={0.45} depthWrite={false} />
           </mesh>
-          <pointLight position={[0, 2.6, 1.2]} intensity={6} distance={6} color="#a5f3fc" />
+          <pointLight position={[0, 2.6, 1.2]} intensity={5} distance={6} color="#ffe2c4" />
         </group>
       </RigidBody>
       <mesh ref={marker} rotation={[-Math.PI / 2, 0, 0]} visible={false}>

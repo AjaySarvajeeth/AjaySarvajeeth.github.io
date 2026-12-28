@@ -17,16 +17,21 @@ void main() {
 varying vec3 vDir;
 void main() {
   float y = vDir.y;
-  // Deep violet glow below the island, a faint cyan haze on the horizon, black overhead
-  vec3 below = vec3(0.05, 0.02, 0.1) * smoothstep(0.1, -0.7, y);
-  vec3 horizon = vec3(0.02, 0.06, 0.09) * exp(-abs(y) * 9.0);
-  float band = smoothstep(0.6, 0.0, abs(vDir.x * 0.6 + vDir.z * 0.8 - 0.2)) * smoothstep(0.5, 0.0, abs(y - 0.18));
-  vec3 nebula = vec3(0.06, 0.03, 0.1) * band;
-  gl_FragColor = vec4(below + horizon + nebula, 1.0);
+  // Neon dusk: navy overhead, indigo lower down, a magenta afterglow on the horizon that warms towards
+  // the sunset side (behind the project kiosks, -z), dark violet below the island
+  vec3 top = vec3(0.006, 0.01, 0.035);
+  vec3 mid = vec3(0.022, 0.016, 0.055);
+  vec3 col = mix(mid, top, smoothstep(0.0, 0.65, y));
+  float sunset = pow(max(dot(normalize(vDir.xz + 1e-4), vec2(0.0, -1.0)), 0.0), 2.0);
+  float glow = exp(-abs(y - 0.02) * 8.0);
+  col += mix(vec3(0.075, 0.025, 0.085), vec3(0.2, 0.07, 0.06), sunset) * glow * (0.5 + 0.6 * sunset);
+  col = mix(col, vec3(0.018, 0.008, 0.035), smoothstep(-0.05, -0.6, y));
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
 }`
 }
 
-/** Space backdrop, starfield, drifting motes, and a soft studio environment for the avatar's materials. */
+/** Dusk sky, stars, fireflies, the scene lights, and a soft studio environment for the avatar's materials. */
 export function Sky({ lite }: { lite: boolean }) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
@@ -56,10 +61,12 @@ export function Sky({ lite }: { lite: boolean }) {
         <sphereGeometry args={[180, 32, 16]} />
       </mesh>
       <Stars radius={140} depth={40} count={lite ? 1500 : 4000} factor={4} saturation={0} fade speed={0.5} />
-      <Sparkles count={lite ? 50 : 120} scale={[56, 7, 56]} position={[0, 3.5, 0]} size={2.2} speed={0.25} opacity={0.6} color="#67e8f9" />
-      <ambientLight intensity={0.35} />
-      <hemisphereLight args={['#7dd3fc', '#1e1b4b', 0.7]} />
-      <directionalLight position={[-14, 22, 10]} intensity={1.1} color="#c7d7ff" />
+      {/* Fireflies drifting over the grass */}
+      <Sparkles count={lite ? 60 : 140} scale={[52, 3, 52]} position={[0, 1.4, 0]} size={3.2} speed={0.35} opacity={0.85} color="#e8f99a" noise={1.2} />
+      <ambientLight intensity={0.3} color="#b8b4ff" />
+      <hemisphereLight args={['#8c9cff', '#3b2a1c', 0.85]} />
+      <directionalLight position={[-14, 22, 10]} intensity={1.0} color="#c9d4ff" />
+      <directionalLight position={[0, 5, -40]} intensity={0.45} color="#ff9b7a" />
     </>
   )
 }

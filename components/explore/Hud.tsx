@@ -68,6 +68,7 @@ function Minimap({ className }: { className?: string }) {
       <svg viewBox={`${-MAP_R} ${-MAP_R} ${MAP_R * 2} ${MAP_R * 2}`} className="h-full w-full">
         <path d={outlinePath} fill="rgba(34,211,238,0.06)" stroke="rgba(34,211,238,0.6)" strokeWidth="0.5" />
         <circle r="7" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="0.4" />
+        <circle cx={layout.pond.pos[0]} cy={layout.pond.pos[2]} r={layout.pond.radius} fill="rgba(56,189,248,0.35)" />
         {layout.zones.map((z) => (
           <g key={z.id}>
             <circle cx={z.center[0]} cy={z.center[1]} r={z.id === 'plaza' ? 2 : 2.6} fill={z.color} opacity={visited.includes(z.id) ? 0.55 : 0.18} />

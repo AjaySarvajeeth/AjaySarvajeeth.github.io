@@ -11,6 +11,7 @@ import { sound } from '@/components/sound/engine'
 import { Bloom } from '@/components/three/Bloom'
 import { detectQuality } from '@/components/three/quality'
 import { Cubes } from './Cubes'
+import { Grass } from './Grass'
 import { Hud } from './Hud'
 import { bindKeyboard, input } from './input'
 import { CASE_FROM_WORLD_KEY } from './keys'
@@ -102,7 +103,7 @@ export default function ExploreApp() {
       >
         <color attach="background" args={['#000000']} />
         <ResponsiveLens />
-        <fog attach="fog" args={['#03050a', 50, 170]} />
+        <fog attach="fog" args={['#0b0918', 45, 165]} />
         <PerformanceMonitor
           onDecline={() => {
             setBloom(false)
@@ -116,6 +117,7 @@ export default function ExploreApp() {
             <Player reducedMotion={reducedMotion} onOpen={open} />
             <Cubes />
           </Physics>
+          <Grass count={lite ? 10000 : 30000} />
           <Zones lite={lite} onOpen={open} />
           <Sky lite={lite} />
         </Suspense>
