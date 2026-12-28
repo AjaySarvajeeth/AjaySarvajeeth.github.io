@@ -5,6 +5,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import * as THREE from 'three'
+import { addSmile } from './smile.mjs'
 await MeshoptDecoder.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 
@@ -205,6 +206,9 @@ for (const m of root.listMaterials()) {
   m.setBaseColorFactor([0.11, 0.095, 0.09, a])
   console.log('darkened', m.getName())
 }
+
+// Avaturn's T-pose export has no facial blendshapes: add a sculpted smile target
+addSmile(target)
 
 await io.write(output, target)
 console.log('wrote', output)
