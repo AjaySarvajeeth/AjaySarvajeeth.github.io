@@ -10,6 +10,8 @@ export type AvatarConfig = {
   clips: { idle?: string; wave?: string; walk?: string; run?: string }
   /** Bone names for cursor tracking; when omitted, bones ending in "Neck"/"Head" are used. */
   bones?: { head?: string; neck?: string }
+  /** Smile morph target and its weight at rest and while waving */
+  smile?: { morph: string; rest: number; wave: number }
 }
 
 // Ajay's avatar: generated with Avaturn (avaturn.me) from a photo, then animated with scripts/avatar
@@ -19,5 +21,7 @@ export const avatar: AvatarConfig = {
   url: '/models/avatar.glb',
   height: 1.85,
   rotationY: 0,
-  clips: { idle: 'Idle', wave: 'Wave', walk: 'Walk', run: 'Run' }
+  clips: { idle: 'Idle', wave: 'Wave', walk: 'Walk', run: 'Run' },
+  // Sculpted by scripts/avatar/smile.mjs (the Avaturn export has no facial blendshapes)
+  smile: { morph: 'smile', rest: 0.6, wave: 1.25 }
 }

@@ -21,5 +21,10 @@ npx @gltf-transform/cli optimize /tmp/avatar-anim.glb public/models/avatar.glb \
   --compress meshopt --texture-compress webp --texture-size 1024
 ```
 
+The Avaturn T-pose export has no facial blendshapes, so `smile.mjs` (run by `retarget.mjs`) sculpts a
+`smile` morph target: mouth corners up and back, lips widened, cheeks and lower eyelids lifted. Its rest and
+wave weights are set in `data/avatar.ts`; the landmarks at the top of `smile.mjs` were measured from an
+orthographic render of the face, so re-check them after exporting a different avatar.
+
 Clip names are set in `data/avatar.ts`. The source characters are stockier than a real person, so the
 script pulls the arms in slightly (`armsIn`) and relaxes clenched fingers.

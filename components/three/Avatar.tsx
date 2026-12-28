@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { isBootDone } from '@/components/boot/store'
 import { sound } from '@/components/sound/engine'
 import type { AvatarConfig } from '@/data/avatar'
+import { findMorph, setMorph } from './expression'
 import { applyHologram } from './holo'
 import { isUiTarget, scenePointer } from './pointer'
 import { sceneState } from './sceneState'
@@ -104,6 +105,7 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     const head = findBone(scene, config.bones?.head, HEAD_RE)
     return { neck: neck ? new LookBone(neck) : null, head: head ? new LookBone(head) : null }
   }, [scene, config.bones?.neck, config.bones?.head])
+  const smile = useMemo(() => findMorph(scene, config.smile?.morph), [scene, config.smile?.morph])
 
   const state = useRef({ yaw: 0, pitch: 0, waving: false, waveW: 0, phase: 0, intro: 0, vis: 0, armed: true, request: sceneState.waveRequestAt })
   const holo = useMemo(() => applyHologram(scene), [scene])
@@ -165,6 +167,8 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     const runW = THREE.MathUtils.smoothstep(speed, 2.1, 3.3)
     const walkW = Math.max(0, 1 - idleW - runW)
     s.waveW = animate ? THREE.MathUtils.damp(s.waveW, s.waving ? 1 : 0, 8, dt) : 0
+    // A relaxed smile that broadens while waving
+    if (config.smile) setMorph(smile, THREE.MathUtils.lerp(config.smile.rest, config.smile.wave, s.waveW))
     const body = 1 - s.waveW
     actions.idle?.setEffectiveWeight(idleW * body)
     actions.walk?.setEffectiveWeight(walkW * body)
