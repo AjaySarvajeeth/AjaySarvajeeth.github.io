@@ -1,6 +1,8 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { isImmersive } from '@/lib/routes'
 
 const INTERACTIVE = 'a, button, [role="button"], input, textarea, select, summary, canvas'
 
@@ -8,6 +10,7 @@ const INTERACTIVE = 'a, button, [role="button"], input, textarea, select, summar
 export function CursorGlow() {
   const ring = useRef<HTMLDivElement>(null)
   const [enabled, setEnabled] = useState(false)
+  const pathname = usePathname()
 
   useEffect(() => {
     setEnabled(
@@ -56,9 +59,10 @@ export function CursorGlow() {
       window.removeEventListener('pointermove', onMove)
       document.documentElement.removeEventListener('pointerleave', onLeave)
     }
-  }, [enabled])
+    // The ring unmounts on immersive routes, so re-attach when coming back
+  }, [enabled, pathname])
 
-  if (!enabled) return null
+  if (!enabled || isImmersive(pathname)) return null
   return (
     <div
       ref={ring}

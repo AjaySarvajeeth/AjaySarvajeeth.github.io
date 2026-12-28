@@ -3,6 +3,7 @@
 import { Menu, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { isImmersive } from '@/lib/routes'
 import { useEffect, useState } from 'react'
 import { SoundToggle } from '@/components/sound/SoundToggle'
 import { cn } from '@/lib/cn'
@@ -36,6 +37,8 @@ export function Navbar(props: { name: string }) {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  if (isImmersive(pathname)) return null
 
   return (
     <header
@@ -72,6 +75,16 @@ export function Navbar(props: { name: string }) {
               {item.label}
             </Link>
           ))}
+          <Link
+            href="/explore"
+            className="inline-flex items-center gap-2 text-sm text-cyan-100/90 transition hover:text-white"
+          >
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-cyan-300 opacity-60 motion-safe:animate-ping" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-300" />
+            </span>
+            Explore 3D
+          </Link>
           <SoundToggle />
           <a
             href="/resume.pdf"
@@ -112,6 +125,13 @@ export function Navbar(props: { name: string }) {
               {item.label}
             </Link>
           ))}
+          <Link
+            href="/explore"
+            onClick={() => setOpen(false)}
+            className="rounded-lg px-2 py-3 text-sm text-cyan-100 transition hover:bg-white/5"
+          >
+            Explore in 3D ✦
+          </Link>
           <a
             href="/resume.pdf"
             onClick={() => setOpen(false)}

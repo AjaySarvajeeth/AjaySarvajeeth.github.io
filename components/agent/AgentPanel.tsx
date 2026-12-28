@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, CornerDownLeft, MapPin, Sparkles, X } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
+import { isImmersive } from '@/lib/routes'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { smoothScrollTo } from '@/components/motion/SmoothScroll'
 import { projectStore } from '@/components/projects/store'
@@ -247,7 +248,9 @@ export function AgentPanel() {
         className={cn(
           'agent-launcher fixed bottom-5 right-5 z-[65] inline-flex items-center gap-2 rounded-full bg-black/70 py-2.5 pl-3 pr-4 text-sm text-white ring-1 ring-cyan-300/40 backdrop-blur transition duration-500 hover:ring-cyan-200/80 hover:shadow-[0_0_28px_-6px_rgba(34,211,238,0.8)]',
           booted ? 'opacity-100' : 'pointer-events-none translate-y-4 opacity-0',
-          open && 'max-sm:hidden'
+          open && 'max-sm:hidden',
+          // explore mode opens the agent from the Neural Core instead
+          isImmersive(pathname) && 'hidden'
         )}
       >
         <span className="relative flex h-2 w-2" aria-hidden="true">
