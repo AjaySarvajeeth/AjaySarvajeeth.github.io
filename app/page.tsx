@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Award,
   Coins,
+  Gamepad2,
   Gauge,
   Github,
   GraduationCap,
@@ -196,6 +197,12 @@ export default function Home() {
                 />
                 <span className="relative">View projects</span> <ArrowDown className="relative h-4 w-4" />
               </a>
+              <Link
+                href="/explore"
+                className={`${buttonClass} px-4 text-cyan-100 ring-cyan-300/50 backdrop-blur hover:shadow-[0_0_24px_-6px_rgba(34,211,238,0.8)]`}
+              >
+                <Gamepad2 className="h-4 w-4" /> Explore in 3D
+              </Link>
               <a href={profile.links.github} className={`${buttonClass} px-4 backdrop-blur`}>
                 <Github className="h-4 w-4" /> GitHub <ArrowUpRight className="h-4 w-4" />
               </a>

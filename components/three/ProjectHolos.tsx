@@ -19,10 +19,10 @@ const PANEL_H = 1.0
 const SPACING = 1.95
 const COMPACT_SPACING = 1.75
 const ADVANCE_S = 4.5
-const VIDEO_FPS = 24
+export const VIDEO_FPS = 24
 const N = projects.length
 
-type Fonts = { sans: string; mono: string }
+export type Fonts = { sans: string; mono: string }
 type Ctx = CanvasRenderingContext2D & { letterSpacing?: string }
 
 /** Wraps an index offset into [-N/2, N/2) so the carousel always turns the short way round. */
@@ -245,7 +245,7 @@ void main() {
   #include <colorspace_fragment>
 }`
 
-type Panel = {
+export type Panel = {
   project: Project
   canvas: HTMLCanvasElement
   ctx: Ctx
@@ -258,7 +258,7 @@ type Panel = {
   lastDraw: number
 }
 
-function makePanel(project: Project, i: number, playVideo: boolean): Panel {
+export function makePanel(project: Project, i: number, playVideo: boolean): Panel {
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
@@ -300,7 +300,7 @@ function makePanel(project: Project, i: number, playVideo: boolean): Panel {
   return { project, canvas, ctx, texture, material, image, video, focus: 0, fade: 0, lastDraw: 0 }
 }
 
-function redraw(panel: Panel, i: number, fonts: Fonts) {
+export function redraw(panel: Panel, i: number, fonts: Fonts) {
   const { video, image } = panel
   if (video && video.readyState >= 2) drawPanel(panel.ctx, panel.project, i, fonts, video, video.videoWidth, video.videoHeight)
   else if (image?.complete && image.naturalWidth)

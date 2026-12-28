@@ -1,10 +1,13 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useRef } from 'react'
+import { isImmersive } from '@/lib/routes'
 
 /** Thin glowing bar at the top of the viewport that tracks reading progress. */
 export function ScrollProgress() {
   const bar = useRef<HTMLDivElement>(null)
+  const pathname = usePathname()
 
   useEffect(() => {
     let raf = 0
@@ -27,6 +30,7 @@ export function ScrollProgress() {
     }
   }, [])
 
+  if (isImmersive(pathname)) return null
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px]">
       <div

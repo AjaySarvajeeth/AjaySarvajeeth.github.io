@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { NeuralBackground } from '@/components/NeuralBackground'
+import { isImmersive } from '@/lib/routes'
 
 // three.js + R3F live in their own chunk, loaded only on pages that show the 3D world
 const WorldScene = dynamic(() => import('@/components/three/WorldScene'), { ssr: false })
@@ -81,7 +82,7 @@ export function BackgroundLayer() {
 
   return (
     <>
-      {!inWorld || webgl === false ? <NeuralBackground /> : null}
+      {(!inWorld || webgl === false) && !isImmersive(pathname) ? <NeuralBackground /> : null}
       {webgl && mount ? (
         <SceneBoundary
           onError={() => {

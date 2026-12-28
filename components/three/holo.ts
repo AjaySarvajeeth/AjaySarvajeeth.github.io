@@ -17,11 +17,8 @@ export type HoloUniforms = {
  * Patches every material of a model with a hologram effect (scan-line reveal + rim light).
  * Idempotent: the uniforms live on the root so remounts reuse the already-compiled shaders.
  */
-export function applyHologram(root: THREE.Object3D): HoloUniforms {
-  const existing = root.userData.holo as HoloUniforms | undefined
-  if (existing) return existing
-
-  const uniforms: HoloUniforms = {
+export function createHoloUniforms(): HoloUniforms {
+  return {
     uReveal: { value: 99 },
     uEdge: { value: 0.12 },
     uEdgeColor: { value: new THREE.Color(ACCENT.cyan) },
@@ -29,7 +26,13 @@ export function applyHologram(root: THREE.Object3D): HoloUniforms {
     uRimColor: { value: new THREE.Color(ACCENT.cyanSoft) },
     uTime: { value: 0 }
   }
+}
 
+export function applyHologram(root: THREE.Object3D): HoloUniforms {
+  const existing = root.userData.holo as HoloUniforms | undefined
+  if (existing) return existing
+
+  const uniforms = createHoloUniforms()
   root.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
@@ -40,7 +43,7 @@ export function applyHologram(root: THREE.Object3D): HoloUniforms {
   return uniforms
 }
 
-function patchMaterial(material: THREE.Material, u: HoloUniforms) {
+export function patchMaterial(material: THREE.Material, u: HoloUniforms) {
   if (material.userData.holo) return
   material.userData.holo = true
   material.onBeforeCompile = (shader) => {

@@ -1,7 +1,8 @@
 # Ajay Sarvajeeth · Portfolio
 
 Personal portfolio at [ajaysarvajeeth.github.io](https://ajaysarvajeeth.github.io): a Next.js 14 static
-site with one continuous, scroll-driven 3D world built with React Three Fiber.
+site with one continuous, scroll-driven 3D world built with React Three Fiber, plus an explorable 3D island at
+`/explore` where you walk your avatar between the projects, skills and career.
 
 ## Develop
 
@@ -29,6 +30,8 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`.
 | `components/agent/` | "Ask my agent": BM25 retrieval over the data files, cited answers, navigation to the evidence |
 | `components/projects/AgentFlow.tsx` | Interactive agent graph on case studies (the visitor approves or rejects the plan) |
 | `components/sound/engine.ts` | Opt-in procedural WebAudio sound design (no audio files) |
+| `components/explore/` | Explore mode: physics, player, zones, HUD; `layout.json` places every zone |
+| `scripts/world/` | Blender script that builds and light-bakes the explore island |
 
 ## How the 3D world works
 
@@ -39,6 +42,26 @@ motion cuts between stations without flights, touch and low-power devices get a 
 WebGL a 2D background and static fallbacks are shown.
 
 The agent only answers from `data/*`: update those files and its knowledge updates with them.
+
+## Explore mode
+
+`/explore` is an optional walkable island (the scroll site stays the default). Rapier physics and the world
+assets load only on that route.
+
+- **Controls:** WASD/arrows + Shift, click or tap to walk, drag to orbit, E to interact; a joystick on touch.
+- **Content:** project kiosks open the case studies (with a way back to the same spot), skill crystals, one
+  gate per role, certification badges, a contact portal and a resume terminal, all read from `data/*`.
+- **Extras:** pushable data cubes, six hidden data shards, achievements saved in `localStorage`, and a
+  hologram mode unlocked by finding every shard.
+
+The island geometry, floor markings and baked lighting come from `scripts/world/build_world.py`. It reads
+`components/explore/layout.json` (also used by the React scene) and writes the textures in
+`public/models/world/` and the physics shapes in `components/explore/colliders.json`. After moving zones or
+adding projects/roles/certifications beyond the existing slots, rebuild it (needs Blender 4.2+):
+
+```bash
+npm run world:build   # SAMPLES=64 for a quick draft bake
+```
 
 ## The avatar
 

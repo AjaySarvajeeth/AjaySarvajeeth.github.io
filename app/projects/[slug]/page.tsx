@@ -5,6 +5,7 @@ import { profile } from '@/data/profile'
 import { projects } from '@/data/projects'
 import { Reveal } from '@/components/motion/Reveal'
 import { AgentFlow } from '@/components/projects/AgentFlow'
+import { ReturnToWorld } from '@/components/explore/ReturnToWorld'
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }))
@@ -39,11 +40,14 @@ export default function ProjectPage({ params }: PageProps) {
 
   return (
     <main className="mx-auto w-full max-w-4xl overflow-x-clip px-6 py-16 2xl:max-w-5xl">
-      <Link href="/#projects" className="text-sm text-white/70 hover:text-white">
-        <span className="inline-flex items-center gap-2">
-          <span aria-hidden="true">←</span> Back to projects
-        </span>
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Link href="/#projects" className="text-sm text-white/70 hover:text-white">
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden="true">←</span> Back to projects
+          </span>
+        </Link>
+        <ReturnToWorld slug={project.slug} className="inline-flex items-center gap-2 text-sm text-cyan-200/90 hover:text-white" />
+      </div>
 
       <h1 className="mt-6 text-balance text-3xl font-semibold tracking-tight md:text-4xl">
         {project.title}
