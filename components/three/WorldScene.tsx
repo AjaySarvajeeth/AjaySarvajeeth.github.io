@@ -88,7 +88,10 @@ function TimelineDriver({ animate, active, route }: { animate: boolean; active: 
     // Layout keeps settling (fonts, images, reveals), so re-measure whenever the page resizes
     const ro = new ResizeObserver(measure)
     ro.observe(document.body)
-    const onScroll = () => invalidate()
+    const onScroll = () => {
+      world.lastScrollAt = performance.now()
+      invalidate()
+    }
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {

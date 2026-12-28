@@ -217,7 +217,9 @@ export const world = {
   flight: null as null | { slug: string; index: number; start: number },
   velocity: new THREE.Vector3(),
   speed: 0,
-  compact: false
+  compact: false,
+  /** performance.now() of the last scroll event, so transitions can settle once scrolling stops */
+  lastScrollAt: 0
 }
 
 export const smootherstep = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)

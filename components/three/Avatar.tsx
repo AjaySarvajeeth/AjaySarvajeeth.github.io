@@ -16,6 +16,8 @@ import { world } from './world'
 const HEAD_RE = /head(_?\d+)?$/i
 const NECK_RE = /neck(_?\d+)?$/i
 const INTRO_SECONDS = 1.8
+/** Idle time after the last scroll before a half-finished materialize/dissolve completes */
+const SETTLE_MS = 350
 /** Ground speed (units/s) each in-place clip looks right at, at its natural playback rate */
 const WALK_SPEED = 1.45
 const RUN_SPEED = 3.9
@@ -183,8 +185,12 @@ export function Avatar({ config, animate }: { config: AvatarConfig; animate: boo
     mixer.update(animate ? dt : 0)
 
     // Visibility follows the scroll timeline: dissolves leaving the hero, rebuilds at Contact
-    const target = world.params.avatar
-    s.vis = animate ? THREE.MathUtils.damp(s.vis, target, 5, dt) : target
+    // Visibility follows the scroll, but once scrolling stops mid-transition it finishes the nearer
+    // way (fully in or fully out) instead of freezing half-scanned with the edge across the body
+    const settled = performance.now() - world.lastScrollAt > SETTLE_MS
+    const raw = world.params.avatar
+    const target = settled && raw > 0.02 && raw < 0.98 ? (raw >= 0.5 ? 1 : 0) : raw
+    s.vis = animate ? THREE.MathUtils.damp(s.vis, target, settled ? 3.5 : 5, dt) : target
     // The first materialize waits for the boot overlay so it isn't played behind it
     s.intro = animate ? (isBootDone() ? Math.min(1, s.intro + dt / INTRO_SECONDS) : 0) : 1
     const reveal = animate ? Math.min(easeInOut(s.intro), s.vis) : target > 0.5 ? 1 : 0
