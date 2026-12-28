@@ -15,6 +15,7 @@ import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { avatar } from '@/data/avatar'
 import { sound } from '@/components/sound/engine'
+import { findMorph, setMorph } from '@/components/three/expression'
 import { createHoloUniforms, patchMaterial } from '@/components/three/holo'
 import { input, moveWish } from './input'
 import { RETURN_KEY } from './keys'
@@ -105,6 +106,7 @@ function useAvatarRig() {
       walk: act(clip(avatar.clips.walk, /walk/i)),
       run: act(clip(avatar.clips.run, /run/i)),
       wave: act(clip(avatar.clips.wave, /wave|greet/i)),
+      smile: findMorph(root, avatar.smile?.morph),
       setHologram(on: boolean) {
         ;(on ? holo : plain).forEach((m, mesh) => (mesh.material = m))
       },
@@ -329,6 +331,7 @@ export function Player({ reducedMotion, onOpen }: Props) {
     rig.run?.setEffectiveWeight(runW * bodyW)
     rig.wave?.setEffectiveWeight(s.waveW)
     if (!s.waving && s.waveW < 0.01) rig.wave?.stop()
+    if (avatar.smile) setMorph(rig.smile, THREE.MathUtils.lerp(avatar.smile.rest, avatar.smile.wave, s.waveW))
     const { walk, run } = rig
     if (walk && run && walkW + runW > 0.001) {
       const walkRate = THREE.MathUtils.clamp(speed / WALK_CLIP_SPEED, 0.6, 1.8) / walk.getClip().duration
