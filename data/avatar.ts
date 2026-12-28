@@ -23,5 +23,5 @@ export const avatar: AvatarConfig = {
   rotationY: 0,
   clips: { idle: 'Idle', wave: 'Wave', walk: 'Walk', run: 'Run' },
   // Sculpted by scripts/avatar/smile.mjs (the Avaturn export has no facial blendshapes)
-  smile: { morph: 'smile', rest: 0.6, wave: 1.25 }
+  smile: { morph: 'smile', rest: 0.7, wave: 1.3 }
 }

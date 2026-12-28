@@ -1,8 +1,8 @@
 /**
  * Adds a `smile` morph target to the Avaturn body. The T-pose export has no facial blendshapes, so the
- * shape is sculpted procedurally: mouth corners pulled up and back, lips widened along a curve, cheeks
- * lifted and the lower eyelids raised a touch (so the eyes smile too). Weight ~0.35 reads as a relaxed
- * smile, 1 as a big one. Coordinates are the export's T-pose mesh space (metres, y up, face towards +z);
+ * shape is sculpted procedurally to match Ajay's real smile (wide, nearly straight, thin lips): mouth
+ * corners pulled out and back, lips stretched thinner, cheeks lifted and the lower eyelids raised a touch
+ * (so the eyes smile too). Coordinates are the export's T-pose mesh space (metres, y up, face towards +z);
  * landmarks were measured from an orthographic render of the face.
  */
 const MOUTH = { y: 1.6518, halfWidth: 0.0235, z: 0.082 }
@@ -16,33 +16,36 @@ export function smileDelta(p, n) {
   const out = [0, 0, 0]
   // Only the front of the face
   if (p[2] < 0.02 || n[2] < -0.2 || p[1] < 1.6 || p[1] > 1.75 || Math.abs(p[0]) > 0.075) return out
+  const dy = p[1] - MOUTH.y
   for (const s of [-1, 1]) {
-    // Mouth corners: up, out and back into the cheek. The falloff is tight above the corner (so the
-    // moustache doesn't curl up) and wider below it and out towards the cheek
+    // Mouth corners: mostly out and back (a wide smile), only slightly up. The falloff is tight above
+    // the corner so the moustache doesn't curl, wider below it and out towards the cheek
     const dx = p[0] - s * MOUTH.halfWidth
-    const dy = p[1] - MOUTH.y
-    const sx = s * dx > 0 ? 0.021 : 0.015
-    const sy = dy > 0 ? 0.0075 : 0.014
+    const sx = s * dx > 0 ? 0.02 : 0.016
+    const sy = dy > 0 ? 0.0065 : 0.012
     const c = Math.exp(-((dx / sx) ** 2) - ((dy / sy) ** 2) - (((p[2] - MOUTH.z) / 0.02) ** 2))
-    out[0] += s * 0.005 * c
-    out[1] += 0.0072 * c
-    out[2] -= 0.0055 * c
-    // Cheeks: lifted and pushed forward slightly
-    const k = gauss(dist(p, s * CHEEK.x, CHEEK.y, CHEEK.z), 0.016)
+    out[0] += s * 0.0052 * c
+    out[1] += 0.0034 * c
+    out[2] -= 0.0042 * c
+    // Cheeks: lifted and pushed forward
+    const k = gauss(dist(p, s * CHEEK.x, CHEEK.y, CHEEK.z), 0.017)
     out[0] += s * 0.001 * k
-    out[1] += 0.0042 * k
-    out[2] += 0.0026 * k
+    out[1] += 0.0036 * k
+    out[2] += 0.0022 * k
     // Lower eyelids: a gentle squint
     const l = gauss(dist(p, s * LID.x, LID.y, LID.z), 0.009)
-    out[1] += 0.0013 * l
+    out[1] += 0.0014 * l
   }
-  // Lips: widen and curve upwards towards the corners (centre stays put)
-  const lip = gauss(p[1] - MOUTH.y, 0.009) * gauss(Math.max(0, Math.abs(p[0]) - MOUTH.halfWidth), 0.008)
+  // Lips: stretched wider and thinner (pulled towards the lip line), so less of the red shows,
+  // with the line itself kept nearly straight
+  const across = gauss(Math.max(0, Math.abs(p[0]) - MOUTH.halfWidth), 0.007)
+  const band = dy > 0 ? gauss(dy, 0.0065) : gauss(dy, 0.0105)
+  const lip = across * band
   const u = Math.min(1, Math.abs(p[0]) / MOUTH.halfWidth)
-  out[0] += p[0] * 0.12 * lip
-  out[1] += 0.0034 * u * u * lip
-  // Lower lip centre flattens back a little
-  out[2] -= 0.0012 * (1 - u) * lip * (p[1] < MOUTH.y ? 1 : 0)
+  out[0] += p[0] * 0.1 * lip
+  out[1] += -dy * 0.32 * lip + 0.0012 * u * u * lip
+  // The lower lip presses back against the teeth
+  if (dy < 0) out[2] -= 0.0016 * lip
   return out
 }
 
