@@ -1,7 +1,7 @@
 'use client'
 
 import { useProgress } from '@react-three/drei'
-import { ArrowLeft, HelpCircle, Trophy, X } from 'lucide-react'
+import { ArrowLeft, HelpCircle, Trophy, X, Zap } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { profile } from '@/data/profile'
@@ -9,9 +9,10 @@ import { skillGroups } from '@/data/skills'
 import { SoundToggle } from '@/components/sound/SoundToggle'
 import { cn } from '@/lib/cn'
 import colliders from './colliders.json'
+import { DistrictTitle, FxOverlay, Letterbox, MapBar, TravelMenu, YearCounter } from './HudFx'
 import { input } from './input'
 import layout from './layout.json'
-import { ACHIEVEMENTS, exploreStore, interactableById, live } from './store'
+import { ACHIEVEMENTS, exploreStore, interactableById, live, markHelpSeen } from './store'
 
 function useExplore() {
   return useSyncExternalStore(exploreStore.subscribe, exploreStore.get, exploreStore.get)
@@ -73,7 +74,7 @@ function Minimap({ className }: { className?: string }) {
           <g key={z.id}>
             <circle cx={z.center[0]} cy={z.center[1]} r={z.id === 'plaza' ? 2 : 2.6} fill={z.color} opacity={visited.includes(z.id) ? 0.55 : 0.18} />
             <text x={z.center[0]} y={z.center[1] + 5.2} textAnchor="middle" fontSize="3" fill="rgba(255,255,255,0.55)" fontFamily="var(--font-mono)">
-              {z.id === 'plaza' ? '' : z.label.split(' ')[0]}
+              {z.id === 'plaza' ? '' : z.label.replace(/^The /, '').split(' ')[0]}
             </text>
           </g>
         ))}
@@ -144,7 +145,7 @@ function Card({ id, onClose }: { id: string; onClose: () => void }) {
   let title = it.label
   if (it.kind === 'skill') {
     const g = skillGroups[it.index]
-    kicker = 'Skills garden'
+    kicker = 'Neural Tree · skills'
     title = g.name
     body = (
       <>
@@ -174,11 +175,11 @@ function Card({ id, onClose }: { id: string; onClose: () => void }) {
     )
   } else if (it.kind === 'cert') {
     const c = profile.certifications[it.index]
-    kicker = `Certification · ${c.issuer}`
+    kicker = `The Vault · ${c.issuer}`
     title = c.name
     body = <p className="text-sm text-white/65">Issued by {c.issuer}.</p>
   } else if (it.kind === 'contact') {
-    kicker = 'Contact portal'
+    kicker = 'The Portal'
     title = 'Let’s build something'
     body = (
       <div className="grid gap-2 text-sm">
@@ -233,7 +234,7 @@ function Card({ id, onClose }: { id: string; onClose: () => void }) {
       aria-label={title}
       className={cn(
         glass,
-        'pointer-events-auto absolute inset-x-3 bottom-3 max-h-[60svh] overflow-y-auto p-5 shadow-[0_0_60px_-20px_rgba(34,211,238,0.6)] sm:inset-x-auto sm:bottom-auto sm:right-5 sm:top-20 sm:w-[24rem] sm:max-h-[calc(100svh-7rem)]'
+        'holo-card pointer-events-auto absolute inset-x-3 bottom-3 max-h-[60svh] overflow-y-auto p-5 shadow-[0_0_60px_-20px_rgba(34,211,238,0.6)] sm:inset-x-auto sm:bottom-auto sm:right-5 sm:top-20 sm:w-[24rem] sm:max-h-[calc(100svh-7rem)]'
       )}
     >
       <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded-lg p-1.5 text-white/50 hover:bg-white/10 hover:text-white">
@@ -257,16 +258,19 @@ function Help({ onClose }: { onClose: () => void }) {
     ['Drag · scroll', 'orbit · zoom'],
     ['E / Enter', 'interact'],
     ['F', 'wave'],
+    ['B', 'hoverboard'],
+    ['Teleport pads', 'fast travel between districts'],
     ['H', 'this help']
   ]
   return (
     <div className="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className={cn(glass, 'w-full max-w-md p-6')} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="How to explore">
-        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cyan-200/70">Welcome to the campus</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cyan-200/70">Welcome to the island</p>
         <h2 className="mt-2 text-2xl font-semibold">Walk through my work</h2>
         <p className="mt-2 text-sm text-white/65">
-          Projects are holo-kiosks to the north, skills grow in the garden to the east, my career runs through the gates to the west. Six data
-          shards are hidden around the island.
+          Projects glow in the Holo Lab to the north, skills grow on the Neural Tree to the east, and my career runs through the Time Tunnel
+          to the west. Certifications sit in the Vault, the Portal is how to reach me, and the Observatory has a map of everything. Follow
+          the light trails, or jump between districts on a teleport pad. Six data shards are hidden around the island.
         </p>
         <dl className="mt-5 hidden gap-x-4 gap-y-2 text-sm [grid-template-columns:auto_1fr] [@media(pointer:fine)]:grid">
           {rows.map(([k, v]) => (
@@ -280,6 +284,7 @@ function Help({ onClose }: { onClose: () => void }) {
           <li>• Joystick (bottom left) to move, push it all the way to run</li>
           <li>• Tap the ground to walk there, tap anything glowing to open it</li>
           <li>• Drag to look around, pinch to zoom</li>
+          <li>• ⚡ button for the hoverboard, glowing hexagons to teleport</li>
         </ul>
         <button
           type="button"
@@ -358,11 +363,16 @@ export function Hud({ onOpen }: { onOpen: (id: string) => void }) {
   const near = s.near ? interactableById.get(s.near) : null
   const zone = layout.zones.find((z) => z.id === s.zone)
   const iconBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 text-white/70 ring-1 ring-white/15 hover:text-white'
+  // Cinematics and the overhead map take the whole screen
+  const free = !s.cinematic && !s.map
 
   return (
     <div className="pointer-events-none absolute inset-0 select-none text-white">
       <Loader ready={s.ready} />
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 p-3 sm:p-4">
+      <FxOverlay />
+      <Letterbox />
+      <MapBar />
+      <div className={cn('absolute inset-x-0 top-0 flex items-center justify-between gap-3 p-3 transition-opacity duration-500 sm:p-4', !free && 'pointer-events-none opacity-0')}>
         <Link
           href="/"
           className="pointer-events-auto inline-flex items-center gap-2 rounded-xl bg-black/50 px-3 py-2 text-sm text-white/80 ring-1 ring-white/15 backdrop-blur hover:text-white"
@@ -374,6 +384,16 @@ export function Hud({ onOpen }: { onOpen: (id: string) => void }) {
           <span className="rounded-xl bg-black/50 px-3 py-2 font-mono text-xs text-cyan-100/90 ring-1 ring-white/15 backdrop-blur" title="Data shards found">
             ◆ {s.shards.length}/{layout.shards.length}
           </span>
+          <button
+            type="button"
+            className={cn(iconBtn, s.board && 'bg-cyan-300/15 text-cyan-100 ring-cyan-300/50')}
+            onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b' }))}
+            aria-label="Hoverboard"
+            aria-pressed={s.board}
+            title="Hoverboard (B)"
+          >
+            <Zap className="h-4 w-4" />
+          </button>
           <button type="button" className={iconBtn} onClick={() => exploreStore.set({ trophies: !s.trophies })} aria-label="Achievements" aria-pressed={s.trophies}>
             <Trophy className="h-4 w-4" />
           </button>
@@ -384,7 +404,9 @@ export function Hud({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
       </div>
 
-      {zone && zone.id !== 'plaza' ? (
+      {free ? <DistrictTitle /> : null}
+      <YearCounter />
+      {zone && zone.id !== 'plaza' && free ? (
         <p key={zone.id} className="explore-zone absolute left-1/2 top-[4.6rem] -translate-x-1/2 font-mono text-xs uppercase tracking-[0.45em]" style={{ color: zone.color }}>
           ◇ {zone.label}
         </p>
@@ -392,7 +414,7 @@ export function Hud({ onOpen }: { onOpen: (id: string) => void }) {
 
       <Toast />
 
-      {near && !s.card && !s.help ? (
+      {near && !s.card && !s.help && !s.travel && free ? (
         <button
           type="button"
           onClick={() => onOpen(near.id)}
@@ -406,12 +428,24 @@ export function Hud({ onOpen }: { onOpen: (id: string) => void }) {
         </button>
       ) : null}
 
-      {s.card ? <Card id={s.card} onClose={() => exploreStore.set({ card: null })} /> : null}
+      {s.card && free ? <Card key={s.card} id={s.card} onClose={() => exploreStore.set({ card: null })} /> : null}
+      {free ? <TravelMenu /> : null}
       {s.trophies ? <Trophies onClose={() => exploreStore.set({ trophies: false })} /> : null}
 
-      <Minimap className="absolute bottom-4 right-4 h-36 w-36 [@media(pointer:coarse)]:h-28 [@media(pointer:coarse)]:w-28" />
-      <Joystick />
-      {s.help && s.ready ? <Help onClose={() => exploreStore.set({ help: false })} /> : null}
+      {free ? (
+        <>
+          <Minimap className="absolute bottom-4 right-4 h-36 w-36 [@media(pointer:coarse)]:h-28 [@media(pointer:coarse)]:w-28" />
+          <Joystick />
+        </>
+      ) : null}
+      {s.help && s.ready && free ? (
+        <Help
+          onClose={() => {
+            markHelpSeen()
+            exploreStore.set({ help: false })
+          }}
+        />
+      ) : null}
     </div>
   )
 }

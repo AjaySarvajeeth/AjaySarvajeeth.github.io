@@ -241,7 +241,7 @@
   },
   {
    "id": "projects",
-   "label": "Projects",
+   "label": "Holo Lab",
    "center": [
     0,
     -16
@@ -251,7 +251,7 @@
   },
   {
    "id": "skills",
-   "label": "Skills garden",
+   "label": "Neural Tree",
    "center": [
     19,
     3
@@ -261,7 +261,7 @@
   },
   {
    "id": "experience",
-   "label": "Experience",
+   "label": "Time Tunnel",
    "center": [
     -17,
     0
@@ -271,7 +271,7 @@
   },
   {
    "id": "certs",
-   "label": "Certifications",
+   "label": "The Vault",
    "center": [
     9,
     13
@@ -281,7 +281,7 @@
   },
   {
    "id": "contact",
-   "label": "Contact",
+   "label": "The Portal",
    "center": [
     -9.75,
     13.9
@@ -291,13 +291,23 @@
   },
   {
    "id": "lookout",
-   "label": "Lookout",
+   "label": "Observatory",
    "center": [
     17.2,
     -15.2
    ],
    "radius": 4,
    "color": "#38bdf8"
+  },
+  {
+   "id": "spring",
+   "label": "The Spring",
+   "center": [
+    2,
+    22
+   ],
+   "radius": 5.5,
+   "color": "#7dd3fc"
   }
  ],
  "cubes": [
@@ -468,5 +478,12 @@
    22.0
   ],
   "radius": 3.2
+ },
+ "telescope": {
+  "pos": [
+   15.4,
+   2.4,
+   -17.3
+  ]
  }
 }

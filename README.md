@@ -48,14 +48,22 @@ The agent only answers from `data/*`: update those files and its knowledge updat
 `/explore` is an optional walkable island (the scroll site stays the default). Rapier physics and the world
 assets load only on that route.
 
-- **Controls:** WASD/arrows + Shift, click or tap to walk, drag to orbit, E to interact; a joystick on touch.
-- **Content:** project kiosks open the case studies (with a way back to the same spot), skill crystals, one
-  gate per role, certification badges, a contact portal and a resume terminal, all read from `data/*`.
-- **Extras:** pushable data cubes, six hidden data shards, achievements saved in `localStorage`, and a
-  hologram mode unlocked by finding every shard.
+- **Controls:** WASD/arrows + Shift, click or tap to walk, mouse-look, drag to orbit, E to interact, B for the
+  hoverboard; a joystick on touch.
+- **Districts:** each section is its own place: the Holo Lab (projects as animated holograms; walking in dives
+  the camera into the screen and opens the case study, and coming back flies out of it), the Neural Tree
+  (skills), the Time Tunnel (career; every gate is a time-warp with a year counter), the Vault
+  (certifications unlock with a beam), the Portal (step through to reach the contact card) and the
+  Observatory (a telescope that opens an overhead map; pick a district to travel there).
+- **Transitions:** a skippable fly-in on the first visit, a light wave, fog tint and title card on entering
+  a district, light trails from the plaza, and teleport pads that dissolve and rematerialize the avatar.
+  `components/explore/director.ts` runs the camera shots; `sequences.ts` holds the cinematics.
+- **Extras:** pushable data cubes, six hidden data shards, achievements saved in `localStorage`, a hologram
+  mode unlocked by finding every shard, and opt-in sound (water, leaves, footsteps on grass or stone,
+  hoverboard, portal hum).
 - **Look:** a dusk-lit floating island: wind-swayed grass that parts as you walk (instanced, density by
   quality tier), low-poly trees, rocks and flowers, a pond whose stream runs off the edge as a waterfall,
-  warm lamps, fireflies, and neon kept for the zones themselves.
+  warm lamps, fireflies, and neon kept for the districts themselves.
 
 The island geometry, nature placement, grass mask, floor markings and baked lighting come from `scripts/world/build_world.py`. It reads
 `components/explore/layout.json` (also used by the React scene) and writes the textures in

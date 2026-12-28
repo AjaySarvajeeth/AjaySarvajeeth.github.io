@@ -4,20 +4,27 @@ import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import { useRouter } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { projects } from '@/data/projects'
 import { sound } from '@/components/sound/engine'
 import { Bloom } from '@/components/three/Bloom'
 import { detectQuality } from '@/components/three/quality'
 import { Cubes } from './Cubes'
+import { director, resetDirector } from './director'
+import { Atmosphere, DirectorTick, DistrictWave, Guides, Pads, Triggers } from './DistrictFx'
 import { Grass } from './Grass'
+import { HoloLab } from './HoloLab'
+import { NeuralTree } from './NeuralTree'
+import { MapLabels, Telescope } from './Observatory'
 import { Hud } from './Hud'
 import { bindKeyboard, input } from './input'
 import { CASE_FROM_WORLD_KEY } from './keys'
-import { Player, saveReturnPose } from './Player'
+import { Player } from './Player'
+import { diveInto, enterMap, exitMap, flyOutOf, playIntro, portalWarp, shouldPlayIntro, skipCinematic } from './sequences'
 import { Sky } from './Sky'
 import { exploreStore, interactableById } from './store'
+import { TimeTunnel } from './TimeTunnel'
 import { World } from './World'
 import { Zones } from './Zones'
 
@@ -26,10 +33,19 @@ function ResponsiveLens() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const aspect = useThree((s) => s.size.width / s.size.height)
   useEffect(() => {
-    camera.fov = aspect < 1 ? 64 : 50
+    director.baseFov = aspect < 1 ? 64 : 50
+    camera.fov = director.baseFov
     camera.updateProjectionMatrix()
   }, [camera, aspect])
   return null
+}
+
+function toggleBoard() {
+  const s = exploreStore.get()
+  if (s.cinematic || s.map) return
+  exploreStore.set({ board: !s.board })
+  sound.play(s.board ? 'tick' : 'materialize')
+  if (!s.board) exploreStore.unlock('rider')
 }
 
 /** Explore mode: a walkable island where the portfolio lives in the scenery. */
@@ -41,6 +57,7 @@ export default function ExploreApp() {
   const [maxDpr, setMaxDpr] = useState(topDpr)
   const [bloom, setBloom] = useState(!lite)
   const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  director.reduced = reducedMotion
 
   const open = useCallback(
     (id: string) => {
@@ -48,12 +65,25 @@ export default function ExploreApp() {
       if (!it) return
       if (it.kind === 'project') {
         const slug = projects[it.index].slug
-        saveReturnPose()
-        try {
-          sessionStorage.setItem(CASE_FROM_WORLD_KEY, slug)
-        } catch {}
-        sound.play('whoosh')
-        router.push(`/projects/${slug}`)
+        void diveInto(it.index, () => {
+          try {
+            sessionStorage.setItem(CASE_FROM_WORLD_KEY, slug)
+          } catch {}
+          router.push(`/projects/${slug}`)
+        })
+        return
+      }
+      if (it.kind === 'contact') {
+        void portalWarp()
+        return
+      }
+      if (it.kind === 'telescope') {
+        void enterMap()
+        return
+      }
+      if (it.kind === 'pad') {
+        sound.play('blip')
+        exploreStore.set({ travel: id, card: null })
         return
       }
       if (it.kind === 'job') exploreStore.markRead(it.index)
@@ -72,7 +102,14 @@ export default function ExploreApp() {
     const unbind = bindKeyboard({
       onEscape: () => {
         const s = exploreStore.get()
-        exploreStore.set(s.help || s.trophies ? { help: false, trophies: false } : { card: null })
+        if (s.cinematic) skipCinematic()
+        else if (s.map) exitMap()
+        else if (s.travel) exploreStore.set({ travel: null })
+        else exploreStore.set(s.help || s.trophies ? { help: false, trophies: false } : { card: null })
+      },
+      onBoard: () => toggleBoard(),
+      onAny: () => {
+        if (exploreStore.get().cinematic) skipCinematic()
       },
       onHelp: () => exploreStore.set({ help: !exploreStore.get().help }),
       onHologram: () => {
@@ -86,12 +123,24 @@ export default function ExploreApp() {
     document.documentElement.style.overflow = 'hidden'
     return () => {
       unbind()
+      resetDirector()
       document.documentElement.style.overflow = prevOverflow
       document.body.style.cursor = ''
       input.target = null
-      exploreStore.set({ ready: false, near: null, card: null, zone: null })
+      exploreStore.set({ ready: false, near: null, card: null, zone: null, cinematic: false, travel: null, map: false, year: null })
     }
   }, [])
+
+  // Once the world is up: fly back out of the screen we dived into, or play the arrival shot
+  const ready = useSyncExternalStore(exploreStore.subscribe, () => exploreStore.get().ready, () => false)
+  useEffect(() => {
+    if (!ready) return
+    if (director.returnKiosk !== null) {
+      const k = director.returnKiosk
+      director.returnKiosk = null
+      if (!reducedMotion) void flyOutOf(k)
+    } else if (shouldPlayIntro()) void playIntro()
+  }, [ready, reducedMotion])
 
   return (
     <div className="fixed inset-0 z-40 bg-black" data-lenis-prevent>
@@ -99,10 +148,14 @@ export default function ExploreApp() {
         dpr={[1, maxDpr]}
         camera={{ fov: 50, near: 0.1, far: 420, position: [0, 4, 18] }}
         gl={{ antialias: lite, alpha: false, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}
-        className="touch-none"
+        className="explore-canvas touch-none"
       >
         <color attach="background" args={['#000000']} />
         <ResponsiveLens />
+        <DirectorTick />
+        <Atmosphere />
+        <DistrictWave />
+        <Triggers />
         <fog attach="fog" args={['#0b0918', 45, 165]} />
         <PerformanceMonitor
           onDecline={() => {
@@ -119,6 +172,13 @@ export default function ExploreApp() {
           </Physics>
           <Grass count={lite ? 10000 : 30000} />
           <Zones lite={lite} onOpen={open} />
+          <HoloLab />
+          <NeuralTree />
+          <TimeTunnel />
+          <Telescope />
+          <Pads onOpen={open} />
+          <Guides />
+          <MapLabels />
           <Sky lite={lite} />
         </Suspense>
         {bloom ? <Bloom strength={0.42} radius={0.32} threshold={1} /> : null}

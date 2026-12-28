@@ -17,10 +17,13 @@ import { avatar } from '@/data/avatar'
 import { sound } from '@/components/sound/engine'
 import { findMorph, setMorph } from '@/components/three/expression'
 import { createHoloUniforms, patchMaterial } from '@/components/three/holo'
+import { director } from './director'
 import { input, moveWish } from './input'
 import { RETURN_KEY } from './keys'
 import layout from './layout.json'
 import { exploreStore, interactableById, interactables, live } from './store'
+import { Hoverboard } from './Hoverboard'
+import { onGrass } from './surface'
 import { GROUPS, SCENERY_ONLY } from './World'
 
 const HALF = 0.55
@@ -28,6 +31,10 @@ const RADIUS = 0.35
 const BODY_Y = HALF + RADIUS
 const WALK = 2.3
 const RUN = 5.4
+const BOARD = 7.5
+const BOARD_BOOST = 11
+const BOARD_LIFT = 0.24
+const BODY_LIFT_OFFSET = 0
 const GRAVITY = 24
 const WALK_CLIP_SPEED = 1.45
 const RUN_CLIP_SPEED = 3.9
@@ -39,6 +46,8 @@ const LOOK_PITCH = 0.22
 const EDGE = 0.78
 const EDGE_TURN = 1.7
 
+const IDENTITY = { x: 0, y: 0, z: 0, w: 1 }
+
 const dampAngle = (a: number, b: number, lambda: number, dt: number) => {
   const d = Math.atan2(Math.sin(b - a), Math.cos(b - a))
   return a + d * (1 - Math.exp(-lambda * dt))
@@ -47,16 +56,20 @@ const dampAngle = (a: number, b: number, lambda: number, dt: number) => {
 
 function startPose() {
   try {
+    // Read only: React may run this twice in development; the key is cleared after mount
     const saved = JSON.parse(sessionStorage.getItem(RETURN_KEY) ?? 'null')
-    sessionStorage.removeItem(RETURN_KEY)
-    if (saved && Number.isFinite(saved.x)) return saved as { x: number; z: number; yaw: number; camYaw: number }
+    if (saved && Number.isFinite(saved.x)) {
+      director.returnKiosk = Number.isInteger(saved.kiosk) ? saved.kiosk : null
+      return { y: 0, ...saved } as { x: number; y: number; z: number; yaw: number; camYaw: number }
+    }
   } catch {}
-  return { x: layout.spawn.pos[0], z: layout.spawn.pos[2], yaw: layout.spawn.yaw, camYaw: 0 }
+  director.returnKiosk = null
+  return { x: layout.spawn.pos[0], y: 0, z: layout.spawn.pos[2], yaw: layout.spawn.yaw, camYaw: 0 }
 }
 
-export function saveReturnPose() {
+export function saveReturnPose(kiosk?: number) {
   try {
-    sessionStorage.setItem(RETURN_KEY, JSON.stringify({ x: live.pos.x, z: live.pos.z, yaw: live.yaw, camYaw: live.camYaw }))
+    sessionStorage.setItem(RETURN_KEY, JSON.stringify({ x: live.pos.x, y: live.pos.y, z: live.pos.z, yaw: live.yaw, camYaw: live.camYaw, kiosk }))
   } catch {}
 }
 
@@ -118,6 +131,7 @@ function useAvatarRig() {
       run: act(clip(avatar.clips.run, /run/i)),
       wave: act(clip(avatar.clips.wave, /wave|greet/i)),
       smile: findMorph(root, avatar.smile?.morph),
+      rim,
       setHologram(on: boolean) {
         ;(on ? holo : plain).forEach((m, mesh) => (mesh.material = m))
       },
@@ -133,6 +147,8 @@ export function Player({ reducedMotion, onOpen }: Props) {
   const collider = useRef<RapierCollider>(null)
   const visual = useRef<THREE.Group>(null)
   const ring = useRef<THREE.Mesh>(null)
+  const lift = useRef<THREE.Group>(null)
+  const board = useRef<THREE.Group>(null)
   const marker = useRef<THREE.Mesh>(null)
   const { world, rapier } = useRapier()
   const camera = useThree((s) => s.camera)
@@ -149,14 +165,18 @@ export function Player({ reducedMotion, onOpen }: Props) {
     waving: false,
     waveW: 0,
     travelled: 0,
-    last: new THREE.Vector3(pose.x, BODY_Y, pose.z),
+    last: new THREE.Vector3(pose.x, pose.y + BODY_Y, pose.z),
     cam: { yaw: pose.camYaw, pitch: 0.32, dist: 7.2, target: new THREE.Vector3(pose.x, 1.5, pose.z), ready: false },
     // Cursor in -1..1 (y down) while a mouse hovers the scene, and the smoothed look offset it drives
     hover: { x: 0, y: 0, on: false },
     look: { yaw: 0, pitch: 0 },
     nearId: null as string | null,
     hologram: false,
-    holoAt: -10
+    holoAt: -10,
+    board: 0,
+    roll: 0,
+    lastYaw: pose.yaw,
+    fov: 0
   })
 
   const controller = useMemo(() => {
@@ -171,6 +191,11 @@ export function Player({ reducedMotion, onOpen }: Props) {
     return c
   }, [world])
   useEffect(() => () => world.removeCharacterController(controller), [world, controller])
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(RETURN_KEY)
+    } catch {}
+  }, [])
 
   useEffect(() => {
     const { idle, walk, run, wave, mixer } = rig
@@ -280,11 +305,25 @@ export function Player({ reducedMotion, onOpen }: Props) {
     const fwd = { x: -Math.sin(yaw), z: -Math.cos(yaw) }
     const right = { x: Math.cos(yaw), z: -Math.sin(yaw) }
     const pos = b.translation()
+    const tp = director.teleport
+    if (tp) {
+      director.teleport = null
+      b.setNextKinematicTranslation({ x: tp.x, y: tp.y + BODY_Y + 0.05, z: tp.z })
+      s.vel.set(0, 0, 0)
+      s.vy = 0
+      s.yaw = tp.yaw
+      s.cam.yaw = tp.yaw + Math.PI - s.look.yaw
+      s.cam.target.set(tp.x, tp.y + 1.45, tp.z)
+      input.target = null
+      return
+    }
+    const riding = exploreStore.get().board
 
     let wx = 0
     let wz = 0
     let run = false
-    const wish = moveWish()
+    const wish = director.locked ? null : moveWish()
+    if (director.locked) input.target = null
     if (wish) {
       wx = right.x * wish.x + fwd.x * wish.y
       wz = right.z * wish.x + fwd.z * wish.y
@@ -307,8 +346,9 @@ export function Player({ reducedMotion, onOpen }: Props) {
         run = input.target.run && d > 2.5
       }
     }
-    const max = run ? RUN : WALK
-    const lambda = wx || wz ? 10 : 14
+    const max = riding ? (run ? BOARD_BOOST : BOARD) : run ? RUN : WALK
+    // The board glides: slower to speed up, slow to stop
+    const lambda = riding ? (wx || wz ? 2.4 : 1.3) : wx || wz ? 10 : 14
     s.vel.x = THREE.MathUtils.damp(s.vel.x, wx * max, lambda, dt)
     s.vel.z = THREE.MathUtils.damp(s.vel.z, wz * max, lambda, dt)
     s.vy = controller.computedGrounded() ? -1 : s.vy - GRAVITY * dt
@@ -332,10 +372,11 @@ export function Player({ reducedMotion, onOpen }: Props) {
     s.speed = Math.hypot(m.x, m.z) / dt
     live.vel.x = s.vel.x
     live.vel.z = s.vel.z
-    if (Math.hypot(s.vel.x, s.vel.z) > 0.3) s.yaw = dampAngle(s.yaw, Math.atan2(s.vel.x, s.vel.z), 12, dt)
+    if (Math.hypot(s.vel.x, s.vel.z) > 0.3) s.yaw = dampAngle(s.yaw, Math.atan2(s.vel.x, s.vel.z), riding ? 6 : 12, dt)
   })
 
   const tmp = useMemo(() => ({ p: new THREE.Vector3(), d: new THREE.Vector3(), want: new THREE.Vector3() }), [])
+  const camProbe = useMemo(() => new rapier.Ball(0.35), [rapier])
 
   useFrame((frame, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -345,8 +386,26 @@ export function Player({ reducedMotion, onOpen }: Props) {
     v.getWorldPosition(tmp.p)
     const feet = tmp.p
 
-    // --- avatar animation: idle → walk → run by ground speed, shared gait phase
-    const speed = s.speed
+    // --- hoverboard: lift the avatar onto the deck, lean into turns, bob
+    const riding = exploreStore.get().board
+    s.board = THREE.MathUtils.damp(s.board, riding ? 1 : 0, 6, dt)
+    const turn = Math.atan2(Math.sin(s.yaw - s.lastYaw), Math.cos(s.yaw - s.lastYaw)) / Math.max(dt, 1e-3)
+    s.lastYaw = s.yaw
+    s.roll = THREE.MathUtils.damp(s.roll, riding ? THREE.MathUtils.clamp(-turn * 0.12, -0.35, 0.35) : 0, 5, dt)
+    const bob = Math.sin(frame.clock.elapsedTime * 3.2) * 0.03 * s.board
+    if (lift.current) {
+      lift.current.position.y = BODY_LIFT_OFFSET + BOARD_LIFT * s.board + bob
+      lift.current.rotation.z = s.roll * s.board
+    }
+    if (board.current) {
+      board.current.visible = s.board > 0.02
+      board.current.scale.setScalar(Math.max(0.001, s.board))
+      board.current.position.y = 0.14 + bob
+      board.current.rotation.set(0, s.yaw, s.roll)
+    }
+
+    // --- avatar animation: idle → walk → run by ground speed, shared gait phase (standing still on the board)
+    const speed = riding ? 0 : s.speed
     const idleW = 1 - THREE.MathUtils.smoothstep(speed, 0.15, 0.7)
     const runW = THREE.MathUtils.smoothstep(speed, 2.8, 4.4)
     const walkW = Math.max(0, 1 - idleW - runW)
@@ -369,7 +428,7 @@ export function Player({ reducedMotion, onOpen }: Props) {
       const runRate = THREE.MathUtils.clamp(speed / RUN_CLIP_SPEED, 0.75, 1.5) / run.getClip().duration
       const before = s.phase
       s.phase = (s.phase + dt * THREE.MathUtils.lerp(walkRate, runRate, runW / (walkW + runW))) % 1
-      if (walkW + runW > 0.4 && (s.phase < before || (before < 0.5 && s.phase >= 0.5))) sound.play('step')
+      if (walkW + runW > 0.4 && (s.phase < before || (before < 0.5 && s.phase >= 0.5))) sound.step(onGrass(feet.x, feet.z) ? 'grass' : 'stone')
       walk.time = s.phase * walk.getClip().duration
       run.time = s.phase * run.getClip().duration
     }
@@ -385,7 +444,11 @@ export function Player({ reducedMotion, onOpen }: Props) {
     }
     // Scan the hologram in from the feet up after switching it on
     const scan = (frame.clock.elapsedTime - s.holoAt) / 1.1
-    rig.uniforms.uReveal.value = s.hologram && scan < 1 ? feet.y + scan * 2.1 : 99
+    // Teleports and cinematics scan the avatar out and back in (director.reveal)
+    const reveal = director.reveal < 0.999 ? feet.y - 0.05 + director.reveal * 2.15 : 99
+    rig.uniforms.uReveal.value = Math.min(reveal, s.hologram && scan < 1 ? feet.y + scan * 2.1 : 99)
+    rig.rim.uReveal.value = reveal
+    rig.rim.uTime.value = frame.clock.elapsedTime
 
     // --- shared state for the HUD, interactions, zones, shards
     live.pos.x = feet.x
@@ -400,6 +463,7 @@ export function Player({ reducedMotion, onOpen }: Props) {
     let near: string | null = null
     let best = Infinity
     for (const it of interactables) {
+      if (director.locked || Math.abs(feet.y - it.pos[1]) > 1.4) continue
       const d = Math.hypot(feet.x - it.pos[0], feet.z - it.pos[2])
       if (d < it.radius && d < best) {
         best = d
@@ -417,7 +481,7 @@ export function Player({ reducedMotion, onOpen }: Props) {
     }
     if (input.interact) {
       input.interact = false
-      if (near) onOpen(near)
+      if (near && !director.locked) onOpen(near)
     }
     let zone: string | null = null
     for (const z of layout.zones) {
@@ -462,24 +526,43 @@ export function Player({ reducedMotion, onOpen }: Props) {
     cam.target.y = cam.ready ? THREE.MathUtils.damp(cam.target.y, tmp.want.y, 6, dt) : tmp.want.y
     cam.target.z = cam.ready ? THREE.MathUtils.damp(cam.target.z, tmp.want.z, 10, dt) : tmp.want.z
     tmp.d.set(Math.sin(viewYaw) * Math.cos(viewPitch), Math.sin(viewPitch), Math.cos(viewYaw) * Math.cos(viewPitch))
-    let dist = cam.dist
-    const hit = world.castRay(
-      new rapier.Ray(cam.target, tmp.d),
-      cam.dist,
-      true,
-      undefined,
-      SCENERY_ONLY,
-      undefined,
-      undefined
-    )
-    if (hit) dist = Math.max(0.8, hit.timeOfImpact - 0.25)
+    const boardDist = cam.dist * (1 + 0.22 * s.board)
+    let dist = boardDist
+    // A small sphere (not a thin ray) so posts and lamp heads beside the line of sight also push the camera in
+    const hit = world.castShape(cam.target, IDENTITY, tmp.d, camProbe, 0, boardDist, false, undefined, SCENERY_ONLY)
+    if (hit) dist = Math.max(0.8, hit.time_of_impact - 0.05)
     const want = tmp.want.copy(cam.target).addScaledVector(tmp.d, dist)
-    if (!cam.ready || reducedMotion) camera.position.copy(want)
-    else camera.position.lerp(want, 1 - Math.exp(-14 * dt))
-    camera.lookAt(cam.target)
+    director.chase.pos.copy(want)
+    director.chase.look.copy(cam.target)
+    director.chase.pitch = cam.pitch
+    director.chase.dist = cam.dist
+    const shot = director.shot
+    if (shot) {
+      camera.position.copy(shot.pos)
+      camera.lookAt(shot.look)
+      director.cam.look.copy(shot.look)
+    } else {
+      // After a cinematic the chase camera eases back in instead of snapping
+      const k = director.release > 0 ? 3 : 14
+      director.release = Math.max(0, director.release - dt)
+      if (!cam.ready || reducedMotion) camera.position.copy(want)
+      else camera.position.lerp(want, 1 - Math.exp(-k * dt))
+      director.cam.look.lerp(cam.target, director.release > 0 ? 1 - Math.exp(-4 * dt) : 1)
+      camera.lookAt(director.cam.look)
+    }
+    director.cam.pos.copy(camera.position)
     cam.ready = true
+    // Field of view: base lens + cinematic kicks + a little speed rush on the board
+    const fov = director.baseFov + director.fovKick + s.board * Math.min(10, s.speed * 0.9)
+    s.fov = THREE.MathUtils.damp(s.fov || fov, fov, 8, dt)
+    const pc = camera as THREE.PerspectiveCamera
+    if (Math.abs(pc.fov - s.fov) > 0.01) {
+      pc.fov = s.fov
+      pc.updateProjectionMatrix()
+    }
     if (!store.ready) exploreStore.set({ ready: true })
-    sound.setSpeed(Math.min(speed * 1.4, 8))
+    sound.setSpeed(Math.min(s.speed * (riding ? 2.2 : 1.4), 14))
+    sound.setBoard(riding ? s.speed : 0)
   })
 
   return (
@@ -488,13 +571,18 @@ export function Player({ reducedMotion, onOpen }: Props) {
         ref={body}
         type="kinematicPosition"
         colliders={false}
-        position={[pose.x, BODY_Y + 0.05, pose.z]}
+        position={[pose.x, pose.y + BODY_Y + 0.05, pose.z]}
         enabledRotations={[false, false, false]}
       >
         <CapsuleCollider ref={collider} args={[HALF, RADIUS]} collisionGroups={GROUPS.player} />
         <group ref={visual} position={[0, -BODY_Y, 0]}>
-          <group scale={rig.scale}>
-            <primitive object={rig.root} position={rig.offset.clone().divideScalar(rig.scale)} />
+          <group ref={lift}>
+            <group scale={rig.scale}>
+              <primitive object={rig.root} position={rig.offset.clone().divideScalar(rig.scale)} />
+            </group>
+          </group>
+          <group ref={board} visible={false}>
+            <Hoverboard />
           </group>
           <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
             <ringGeometry args={[0.46, 0.5, 48, 1, 0, Math.PI * 1.6]} />

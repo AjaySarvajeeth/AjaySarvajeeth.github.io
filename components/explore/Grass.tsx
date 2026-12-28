@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mulberry32 } from '@/components/three/glowPoints'
 import { live } from './store'
+import { setGrassMask } from './surface'
 
 const MASK_URL = '/models/world/grass-mask.png'
 const LIGHT_URL = '/models/world/ground-light.webp'
@@ -94,6 +95,7 @@ export function Grass({ count }: { count: number }) {
     const ctx = c.getContext('2d', { willReadFrequently: true })!
     ctx.drawImage(mask, 0, 0)
     const px = ctx.getImageData(0, 0, c.width, c.height).data
+    setGrassMask(px, c.width, c.height)
     const rand = mulberry32(11)
     const blades = new Float32Array(count * 4)
     const tint = new Float32Array(count)

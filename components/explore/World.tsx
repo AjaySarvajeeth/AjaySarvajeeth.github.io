@@ -82,14 +82,24 @@ function swayingFoliage(nodeScale: THREE.Vector3) {
     shader.uniforms.uTime = uTime
     shader.uniforms.uInvScale = uInvScale
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uInvScale;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uInvScale;\nvarying vec3 vLeafWorld;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
 vec3 swayW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 float swayH = max(0.0, swayW.y - 0.6);
 float swayA = sin(uTime * 1.2 + swayW.x * 0.3 + swayW.z * 0.22) * 0.6 + sin(uTime * 2.3 + swayW.x * 0.9 + swayW.z * 0.7) * 0.25;
-transformed += vec3(swayA * 0.03 * swayH, 0.0, swayA * 0.018 * swayH) * uInvScale;`
+transformed += vec3(swayA * 0.03 * swayH, 0.0, swayA * 0.018 * swayH) * uInvScale;
+vLeafWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+      )
+    // Leaves right in front of the camera dissolve (dithered) instead of filling the screen
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLeafWorld;')
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+float leafNear = smoothstep(1.2, 2.6, distance(vLeafWorld, cameraPosition));
+if (leafNear < fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453)) discard;`
       )
   }
   m.customProgramCacheKey = () => 'explore-foliage'

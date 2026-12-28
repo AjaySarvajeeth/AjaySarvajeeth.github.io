@@ -4,7 +4,7 @@
  * no-op until the visitor turns sound on.
  */
 
-type Cue = 'materialize' | 'pulse' | 'step' | 'whoosh' | 'tick' | 'approve' | 'reject' | 'blip'
+type Cue = 'materialize' | 'pulse' | 'step' | 'whoosh' | 'tick' | 'approve' | 'reject' | 'blip' | 'warp' | 'teleport' | 'unlock' | 'district' | 'portal'
 
 const KEY = 'sound'
 const listeners = new Set<() => void>()
@@ -18,6 +18,12 @@ let noise: AudioBuffer | null = null
 let enabled = false
 let speed = 0
 let lastStep = 0
+// Explore-mode ambience beds (silent until setAmbience/setBoard raise them)
+let waterGain: GainNode | null = null
+let leavesGain: GainNode | null = null
+let humGain: GainNode | null = null
+let boardGain: GainNode | null = null
+let boardOsc: OscillatorNode | null = null
 
 function emit() {
   listeners.forEach((l) => l())
@@ -91,6 +97,58 @@ function build() {
   windGain.gain.value = 0
   w.connect(windFilter).connect(windGain).connect(master)
   w.start()
+
+  // Water: low rumble + hiss; leaves: airy high band; portal: detuned low hum; board: whine
+  const bed = (filters: Array<[BiquadFilterType, number, number]>) => {
+    const src = c.createBufferSource()
+    src.buffer = noise
+    src.loop = true
+    let node: AudioNode = src
+    for (const [type, f, q] of filters) {
+      const bq = c.createBiquadFilter()
+      bq.type = type
+      bq.frequency.value = f
+      bq.Q.value = q
+      node = node.connect(bq)
+    }
+    const g = c.createGain()
+    g.gain.value = 0
+    node.connect(g).connect(master!)
+    src.start(0, Math.random())
+    return g
+  }
+  waterGain = bed([['lowpass', 1400, 0.5], ['highpass', 180, 0.6]])
+  leavesGain = bed([['bandpass', 3200, 0.6]])
+  humGain = c.createGain()
+  humGain.gain.value = 0
+  humGain.connect(master)
+  for (const [f, d] of [
+    [73.42, 0],
+    [110, 8],
+    [146.83, -6]
+  ]) {
+    const o = c.createOscillator()
+    o.type = 'sawtooth'
+    o.frequency.value = f
+    o.detune.value = d
+    const lp = c.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 420
+    const g = c.createGain()
+    g.gain.value = 0.25
+    o.connect(lp).connect(g).connect(humGain)
+    o.start()
+  }
+  boardOsc = c.createOscillator()
+  boardOsc.type = 'triangle'
+  boardOsc.frequency.value = 140
+  const boardLp = c.createBiquadFilter()
+  boardLp.type = 'lowpass'
+  boardLp.frequency.value = 900
+  boardGain = c.createGain()
+  boardGain.gain.value = 0
+  boardOsc.connect(boardLp).connect(boardGain).connect(master)
+  boardOsc.start()
 
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return
@@ -199,6 +257,37 @@ export const sound = {
     windFilter.frequency.setTargetAtTime(500 + level * 1600, ctx.currentTime, 0.1)
   },
 
+  /** Explore ambience levels, 0..1 each (water near the spring, leaves under trees, the portal's hum) */
+  setAmbience({ water = 0, leaves = 0, hum = 0 }: { water?: number; leaves?: number; hum?: number }) {
+    if (!enabled || !ctx) return
+    const t = ctx.currentTime
+    waterGain?.gain.setTargetAtTime(water * 0.16, t, 0.3)
+    leavesGain?.gain.setTargetAtTime(leaves * 0.035, t, 0.5)
+    humGain?.gain.setTargetAtTime(hum * 0.05, t, 0.3)
+  },
+
+  /** Hoverboard whine that rises with speed (0 when not riding) */
+  setBoard(v: number) {
+    if (!enabled || !ctx || !boardGain || !boardOsc) return
+    const t = ctx.currentTime
+    boardGain.gain.setTargetAtTime(v > 0.01 ? 0.03 + Math.min(v, 11) * 0.004 : 0, t, 0.15)
+    boardOsc.frequency.setTargetAtTime(120 + Math.min(v, 11) * 22, t, 0.12)
+  },
+
+  /** Footstep that sounds like the ground: soft swish on grass, a click on stone */
+  step(surface: 'grass' | 'stone') {
+    if (!enabled || !ctx || ctx.state !== 'running') return
+    const now = performance.now()
+    if (now - lastStep < 140) return
+    lastStep = now
+    const t = ctx.currentTime + 0.01
+    if (surface === 'grass') burst(t, { freq: 2400 + Math.random() * 800, q: 0.7, peak: 0.035, attack: 0.01, release: 0.12 })
+    else {
+      burst(t, { freq: 900 + Math.random() * 200, q: 2.5, peak: 0.05, attack: 0.002, release: 0.05 })
+      tone(180 + Math.random() * 30, t, { peak: 0.02, release: 0.05, send: 0 })
+    }
+  },
+
   play(cue: Cue) {
     if (!enabled || !ctx || ctx.state !== 'running') return
     const t = ctx.currentTime + 0.01
@@ -233,6 +322,25 @@ export const sound = {
         break
       case 'approve':
         ;[523.25, 659.25, 783.99].forEach((f, i) => tone(f, t + i * 0.07, { type: 'triangle', peak: 0.05, release: 0.3 }))
+        break
+      case 'warp':
+        burst(t, { freq: 200, q: 1.2, peak: 0.14, attack: 0.18, release: 0.5, sweepTo: 5000 })
+        tone(110, t, { type: 'sawtooth', peak: 0.03, attack: 0.15, release: 0.45, send: 0.5 })
+        break
+      case 'teleport':
+        ;[1318.51, 987.77, 659.25, 493.88].forEach((f, i) => tone(f, t + i * 0.06, { type: 'triangle', peak: 0.04, release: 0.25, send: 0.6 }))
+        burst(t, { freq: 6000, q: 3, peak: 0.04, attack: 0.3, release: 0.4, sweepTo: 600 })
+        break
+      case 'unlock':
+        ;[523.25, 783.99, 1046.5, 1567.98].forEach((f, i) => tone(f, t + i * 0.08, { peak: 0.045, release: 0.5, send: 0.6 }))
+        break
+      case 'district':
+        tone(196, t, { type: 'triangle', peak: 0.05, attack: 0.04, release: 0.9, send: 0.6 })
+        tone(293.66, t + 0.12, { type: 'triangle', peak: 0.04, attack: 0.04, release: 0.9, send: 0.6 })
+        break
+      case 'portal':
+        burst(t, { freq: 400, q: 4, peak: 0.12, attack: 0.4, release: 0.9, sweepTo: 3000 })
+        ;[293.66, 440, 587.33].forEach((f, i) => tone(f, t + 0.3 + i * 0.1, { peak: 0.04, release: 0.6, send: 0.7 }))
         break
       case 'reject':
         tone(330, t, { type: 'sawtooth', peak: 0.03, release: 0.18, send: 0.1 })

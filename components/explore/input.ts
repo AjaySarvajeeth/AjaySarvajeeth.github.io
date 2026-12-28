@@ -45,7 +45,7 @@ export function moveWish() {
   return null
 }
 
-export function bindKeyboard(handlers: { onEscape: () => void; onHelp: () => void; onHologram: () => void }) {
+export function bindKeyboard(handlers: { onEscape: () => void; onHelp: () => void; onHologram: () => void; onBoard: () => void; onAny: () => void }) {
   const down = (e: KeyboardEvent) => {
     if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return
     if (MOVE[e.code]) {
@@ -54,11 +54,13 @@ export function bindKeyboard(handlers: { onEscape: () => void; onHelp: () => voi
     }
     input.keys.add(e.code)
     if (e.repeat) return
+    if (e.code !== 'Escape') handlers.onAny()
     if (e.code === 'KeyE' || e.code === 'Enter') input.interact = true
     else if (e.code === 'KeyF') input.wave = true
     else if (e.code === 'Escape') handlers.onEscape()
     else if (e.code === 'KeyH' || e.key === '?') handlers.onHelp()
     else if (e.code === 'KeyG') handlers.onHologram()
+    else if (e.code === 'KeyB') handlers.onBoard()
   }
   const up = (e: KeyboardEvent) => input.keys.delete(e.code)
   const clear = () => input.keys.clear()

@@ -1,11 +1,12 @@
 import { profile } from '@/data/profile'
 import { projects } from '@/data/projects'
 import { skillGroups } from '@/data/skills'
+import { PADS, DISTRICTS } from './districts'
 import layout from './layout.json'
 
 export type Vec3 = [number, number, number]
 
-export type InteractKind = 'project' | 'skill' | 'job' | 'cert' | 'contact' | 'resume' | 'core'
+export type InteractKind = 'project' | 'skill' | 'job' | 'cert' | 'contact' | 'resume' | 'core' | 'pad' | 'telescope'
 
 export type Interactable = {
   id: string
@@ -89,7 +90,25 @@ export const interactables: Interactable[] = [
     radius: 1.9,
     label: 'Resume terminal',
     verb: 'Download resume'
-  }
+  },
+  {
+    id: 'telescope',
+    kind: 'telescope',
+    index: 0,
+    pos: [layout.telescope.pos[0] + 0.9, layout.telescope.pos[1], layout.telescope.pos[2] + 0.9],
+    radius: 1.6,
+    label: 'Observatory telescope',
+    verb: 'Open island map'
+  },
+  ...PADS.map((p, i) => ({
+    id: p.id,
+    kind: 'pad' as const,
+    index: i,
+    pos: p.pos,
+    radius: 1.1,
+    label: `Teleport pad · ${DISTRICTS[p.district].name}`,
+    verb: 'Fast travel'
+  }))
 ]
 
 export const interactableById = new Map(interactables.map((i) => [i.id, i]))
@@ -100,7 +119,10 @@ export const ACHIEVEMENTS = [
   { id: 'explorer', title: 'Explorer', body: 'Visited every zone on the island.' },
   { id: 'void', title: 'Into the void', body: 'Pushed a data cube off the island.' },
   { id: 'reader', title: 'Due diligence', body: 'Read every role on the experience path.' },
-  { id: 'collector', title: 'Shard collector', body: 'Found every hidden data shard. Press G for hologram mode.' }
+  { id: 'collector', title: 'Shard collector', body: 'Found every hidden data shard. Press G for hologram mode.' },
+  { id: 'traveller', title: 'Phase shift', body: 'Teleported across the island.' },
+  { id: 'rider', title: 'Hover mode', body: 'Rode the hoverboard.' },
+  { id: 'vault', title: 'Vault cracked', body: 'Unlocked every certification badge.' }
 ] as const
 
 export type AchievementId = (typeof ACHIEVEMENTS)[number]['id']
@@ -120,9 +142,34 @@ type State = {
   help: boolean
   trophies: boolean
   hologram: boolean
+  /** Letterboxed cinematic: HUD hidden, input locked */
+  cinematic: boolean
+  /** Fast-travel menu, opened from this pad */
+  travel: string | null
+  /** Observatory overhead map */
+  map: boolean
+  board: boolean
+  /** Time Tunnel year counter */
+  year: { from: number; to: number; key: number } | null
 }
 
 const KEY = 'explore:progress'
+const HELP_KEY = 'explore:help'
+
+function helpSeen() {
+  try {
+    return !!sessionStorage.getItem(HELP_KEY)
+  } catch {
+    return false
+  }
+}
+
+/** The welcome/controls sheet shows once per session (not again after a case study). */
+export function markHelpSeen() {
+  try {
+    sessionStorage.setItem(HELP_KEY, '1')
+  } catch {}
+}
 
 function load(): Partial<State> {
   try {
@@ -144,7 +191,12 @@ let state: State = {
   toast: null,
   help: true,
   trophies: false,
-  hologram: false
+  hologram: false,
+  cinematic: false,
+  travel: null,
+  map: false,
+  board: false,
+  year: null
 }
 const listeners = new Set<() => void>()
 let toastKey = 0
@@ -176,7 +228,7 @@ export const exploreStore = {
       shards: saved.shards ?? [],
       achievements: saved.achievements ?? [],
       read: saved.read ?? [],
-      help: !(saved.achievements ?? []).includes('first-steps')
+      help: !(saved.achievements ?? []).includes('first-steps') && !helpSeen()
     })
   },
   toast(title: string, body: string, kind: Toast['kind'] = 'info') {

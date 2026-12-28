@@ -542,3 +542,242 @@ html[data-warp='on'] body > :not(.world-layer) {
     box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.9);
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Explore mode: hologram cards, district titles, cinematic effects     */
+/* ------------------------------------------------------------------ */
+.holo-card {
+  animation: holo-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  background-image: repeating-linear-gradient(0deg, rgba(165, 243, 252, 0.035) 0 1px, transparent 1px 3px);
+}
+.holo-card::before {
+  /* Scan line that draws the card in */
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #a5f3fc, transparent);
+  box-shadow: 0 0 16px 3px rgba(34, 211, 238, 0.6);
+  animation: holo-scan 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  pointer-events: none;
+}
+.holo-card::after {
+  /* HUD corner brackets */
+  content: '';
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  --b: rgba(165, 243, 252, 0.55);
+  background:
+    linear-gradient(var(--b), var(--b)) top left / 14px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) top left / 1px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 14px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) top right / 1px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 14px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom left / 1px 14px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 14px 1px no-repeat,
+    linear-gradient(var(--b), var(--b)) bottom right / 1px 14px no-repeat;
+}
+.holo-card > * {
+  animation: holo-content 0.5s 0.25s ease-out both;
+}
+@keyframes holo-in {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    filter: brightness(2.2) saturate(1.5);
+  }
+  70% {
+    filter: brightness(1.2);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    filter: none;
+  }
+}
+@keyframes holo-scan {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(var(--scan-end, 420px));
+    opacity: 0;
+  }
+}
+@keyframes holo-content {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.6;
+  }
+  45% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.district-title .dt-kicker {
+  animation: dt-fade 3.2s ease both;
+}
+.district-title .dt-name {
+  animation: dt-name 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.district-title .dt-line {
+  animation: dt-line 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.district-title .dt-sub {
+  animation: dt-fade 3.2s 0.2s ease both;
+}
+@keyframes dt-name {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.4em;
+    filter: blur(12px);
+  }
+  20% {
+    opacity: 1;
+    letter-spacing: -0.01em;
+    filter: blur(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+@keyframes dt-line {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  25% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1.4);
+    opacity: 0;
+  }
+}
+@keyframes dt-fade {
+  0%,
+  8% {
+    opacity: 0;
+  }
+  25%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.explore-zone,
+.explore-toast {
+  animation: dt-fade-in 0.6s ease both;
+}
+@keyframes dt-fade-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+.letterbox > div {
+  transition: transform 0.7s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.letterbox > div:first-child {
+  transform: translateY(-100%);
+}
+.letterbox > div:nth-child(2) {
+  transform: translateY(100%);
+}
+.letterbox-on > div:first-child,
+.letterbox-on > div:nth-child(2) {
+  transform: none;
+}
+
+.fx-flash {
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--fx, #a5f3fc) 70%, white), transparent 70%);
+  mix-blend-mode: screen;
+}
+.fx-flash.fx-on {
+  animation: fx-flash var(--fx-ms, 600ms) ease-out both;
+}
+@keyframes fx-flash {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.fx-warp-lines {
+  opacity: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(165, 243, 252, 0.22) 0deg 0.6deg, transparent 0.6deg 7deg);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 18%, #000 70%);
+  mask: radial-gradient(circle at 50% 50%, transparent 18%, #000 70%);
+  mix-blend-mode: screen;
+}
+.fx-warp-lines.fx-on {
+  animation: fx-warp var(--fx-ms, 600ms) ease-out both;
+}
+@keyframes fx-warp {
+  0% {
+    opacity: 0;
+    transform: scale(1.6) rotate(0deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1) rotate(8deg);
+  }
+}
+.explore-canvas.fx-warp {
+  animation: fx-chroma 0.6s ease-out;
+}
+@keyframes fx-chroma {
+  0% {
+    filter: none;
+  }
+  30% {
+    filter: hue-rotate(40deg) saturate(1.8) contrast(1.15) blur(1px);
+  }
+  100% {
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-card,
+  .holo-card::before,
+  .holo-card > *,
+  .district-title *,
+  .fx-flash.fx-on,
+  .fx-warp-lines.fx-on,
+  .explore-canvas.fx-warp {
+    animation: none;
+  }
+  .holo-card::before {
+    display: none;
+  }
+  .district-title {
+    animation: dt-fade 3.2s ease both;
+  }
+}

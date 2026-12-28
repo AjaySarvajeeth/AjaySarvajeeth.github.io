@@ -10,6 +10,7 @@ import { skillGroups } from '@/data/skills'
 import { fontFamilies, useFontsReady } from '@/components/three/fonts'
 import { makePanel, redraw, VIDEO_FPS } from '@/components/three/ProjectHolos'
 import { getGlowTexture, makeLabelTexture, makeReticleTexture, makeTextRingTexture } from '@/components/three/textures'
+import { sound } from '@/components/sound/engine'
 import { input } from './input'
 import layout from './layout.json'
 import { exploreStore, interactableById, interactables, live } from './store'
@@ -167,7 +168,7 @@ function Kiosks({ lite, onOpen }: { lite: boolean; onOpen: (id: string) => void 
         return (
           <group key={panel.project.slug} position={v3(k.pos)} rotation={[0, k.yaw, 0]}>
             <mesh
-              position={[0, 2.25, -0.2]}
+              position={[0, 2.55, -0.2]}
               material={panel.material}
               renderOrder={20}
               onClick={goTo(`project-${i}`, onOpen)}
@@ -175,7 +176,7 @@ function Kiosks({ lite, onOpen }: { lite: boolean; onOpen: (id: string) => void 
             >
               <planeGeometry args={[2.6, 1.625]} />
             </mesh>
-            <Glow position={[0, 2.25, -0.4]} color="#22d3ee" scale={4.2} opacity={0.12} />
+            <Glow position={[0, 2.55, -0.4]} color="#22d3ee" scale={4.2} opacity={0.12} />
           </group>
         )
       })}
@@ -265,7 +266,6 @@ function SkillItems({ items, color, center }: { items: string[]; color: string; 
 
 function Garden({ onOpen }: { onOpen: (id: string) => void }) {
   const crystals = useRef<Array<THREE.Mesh | null>>([])
-  const heart = useRef<THREE.Group>(null)
   useFrame((frame) => {
     const t = frame.clock.elapsedTime
     crystals.current.forEach((m, i) => {
@@ -273,9 +273,7 @@ function Garden({ onOpen }: { onOpen: (id: string) => void }) {
       m.rotation.y = t * 0.5 + i
       m.position.y = 1.35 + Math.sin(t * 1.2 + i) * 0.1
     })
-    if (heart.current) heart.current.rotation.y = -t * 0.3
   })
-  const c = layout.garden.center
   return (
     <>
       {skillGroups.slice(0, layout.garden.crystals.length).map((g, i) => {
@@ -298,15 +296,6 @@ function Garden({ onOpen }: { onOpen: (id: string) => void }) {
           </group>
         )
       })}
-      <group ref={heart} position={[c[0], 0.35, c[2]]}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <mesh key={i} position={[Math.cos(i * 1.26) * 0.45, 0.6 + (i % 2) * 0.35, Math.sin(i * 1.26) * 0.45]} rotation={[0.2 * i, i, 0.3]}>
-            <octahedronGeometry args={[0.22 + (i % 3) * 0.08, 0]} />
-            <meshBasicMaterial color={[1.6, 1.3, 2.6]} />
-          </mesh>
-        ))}
-      </group>
-      <Glow position={[c[0], 1.2, c[2]]} color="#a78bfa" scale={4} opacity={0.35} />
     </>
   )
 }
@@ -381,6 +370,46 @@ function badgeTexture(name: string, issuer: string, fonts: { sans: string; mono:
   return t
 }
 
+const capsuleShader = {
+  vertexShader: /* glsl */ `
+varying vec3 vN;
+varying vec3 vView;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vN = normalize(mat3(modelMatrix) * normal);
+  vView = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`,
+  fragmentShader: /* glsl */ `
+uniform vec3 uColor;
+uniform float uTime;
+varying vec3 vN;
+varying vec3 vView;
+varying vec2 vUv;
+void main() {
+  float fres = pow(1.0 - abs(dot(normalize(vN), vView)), 2.5);
+  float sweep = smoothstep(0.06, 0.0, abs(fract(uTime * 0.25) - vUv.y)) * 0.6;
+  gl_FragColor = vec4(uColor * (1.4 + sweep * 2.0), 0.05 + 0.5 * fres + sweep * 0.25);
+}`
+}
+
+const beamShader = {
+  vertexShader: capsuleShader.vertexShader,
+  fragmentShader: /* glsl */ `
+uniform vec3 uColor;
+uniform float uFade;
+varying vec2 vUv;
+void main() {
+  gl_FragColor = vec4(uColor * 2.5, pow(1.0 - vUv.y, 1.5) * uFade * 0.6);
+}`
+}
+
+// Badges unlocked this visit (first approach plays the flip + beam)
+const unlocked = new Set<number>()
+
+/** The Vault: each certification badge sits in a glass capsule; walking up unlocks it with a flip and a beam of light. */
 function Certs({ onOpen }: { onOpen: (id: string) => void }) {
   const ready = useFontsReady()
   const textures = useMemo(
@@ -389,13 +418,55 @@ function Certs({ onOpen }: { onOpen: (id: string) => void }) {
     [ready]
   )
   useEffect(() => () => textures.forEach((t) => t.dispose()), [textures])
+  const mats = useMemo(() => {
+    const capsule = new THREE.ShaderMaterial({
+      ...capsuleShader,
+      uniforms: { uColor: { value: new THREE.Color('#fbbf24') }, uTime: { value: 0 } },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    })
+    const beams = textures.map(
+      () =>
+        new THREE.ShaderMaterial({
+          ...beamShader,
+          uniforms: { uColor: { value: new THREE.Color('#fbbf24') }, uFade: { value: 0 } },
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending
+        })
+    )
+    return { capsule, beams }
+  }, [textures])
+  useEffect(() => () => (mats.capsule.dispose(), mats.beams.forEach((m) => m.dispose())), [mats])
   const badges = useRef<Array<THREE.Group | null>>([])
+  const beams = useRef<Array<THREE.Mesh | null>>([])
+  const flips = useRef<number[]>([])
   useFrame((frame) => {
     const t = frame.clock.elapsedTime
+    mats.capsule.uniforms.uTime.value = t
     badges.current.forEach((b, i) => {
       if (!b) return
-      b.rotation.y = layout.podiums[i].yaw + Math.sin(t * 0.6 + i) * 0.5
-      b.position.y = 1.75 + Math.sin(t * 1.1 + i * 0.7) * 0.06
+      const p = layout.podiums[i].pos
+      if (!unlocked.has(i) && Math.hypot(live.pos.x - p[0], live.pos.z - p[2]) < 2.6 && live.pos.y < 1) {
+        unlocked.add(i)
+        flips.current[i] = t
+        sound.play('unlock')
+        if (unlocked.size >= textures.length) exploreStore.unlock('vault')
+      }
+      const since = t - (flips.current[i] ?? -99)
+      const flip = since < 1.2 ? Math.PI * 2 * (1 - Math.pow(1 - since / 1.2, 3)) : 0
+      b.rotation.y = layout.podiums[i].yaw + Math.sin(t * 0.6 + i) * 0.5 + flip
+      b.position.y = 1.75 + Math.sin(t * 1.1 + i * 0.7) * 0.06 + (since < 1.2 ? Math.sin((since / 1.2) * Math.PI) * 0.25 : 0)
+      const beam = beams.current[i]
+      const k = since / 2
+      if (beam) {
+        beam.visible = k < 1
+        beam.scale.y = Math.min(1, k * 4)
+        mats.beams[i].uniforms.uFade.value = 1 - k
+      }
     })
   })
   return (
@@ -416,6 +487,25 @@ function Certs({ onOpen }: { onOpen: (id: string) => void }) {
                 </mesh>
               ))}
             </group>
+            <mesh position={[0, 1.85, 0]} material={mats.capsule}>
+              <cylinderGeometry args={[0.72, 0.72, 1.7, 32, 1, true]} />
+            </mesh>
+            {[1.0, 2.7].map((y) => (
+              <mesh key={y} position={[0, y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <ringGeometry args={[0.7, 0.76, 48]} />
+                <meshBasicMaterial color={[2.2, 1.5, 0.3]} side={THREE.DoubleSide} />
+              </mesh>
+            ))}
+            <mesh
+              ref={(el) => {
+                beams.current[i] = el
+              }}
+              position={[0, 2.7, 0]}
+              material={mats.beams[i]}
+              visible={false}
+            >
+              <cylinderGeometry args={[0.18, 0.3, 40, 16, 1, true]} />
+            </mesh>
             <Glow position={[0, 1.75, 0]} color="#fbbf24" scale={1.8} opacity={0.25} />
           </group>
         )
