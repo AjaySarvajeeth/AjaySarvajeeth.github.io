@@ -581,6 +581,9 @@ def blocked(x, z, clear):
     lo = LAYOUT['lookout']
     if lo['min'][0] - 1.5 - clear < x < lo['max'][0] + 1.5 + clear and lo['min'][1] - 1.5 - clear < z < lo['ramp']['z'][1] + 1.5 + clear:
         return True
+    cl = LAYOUT['climb']['ledge']
+    if cl['x'][0] - 0.5 - clear < x < cl['x'][1] + 3.0 + clear and cl['z'][0] - 1.5 - clear < z < cl['z'][1] + 1.5 + clear:
+        return True
     if -8.5 - clear < x < 8.5 + clear and 13.2 - clear < z < 16.8 + clear:
         return True
     if path_dist(x, z) < 2.0 + clear:
@@ -824,7 +827,9 @@ def build_lookout():
         box(None, (x, h / 2 + 0.01, (rz0 + rz1) / 2), (0.05, 0.03, L), None, pitch=pitch, neon='sky')
     # Railings with a gap over the ramp
     rail_h = 1.0
-    segs = [((x0, z0), (x1, z0)), ((x0, z0), (x0, z1)), ((x1, z0), (x1, z1)), ((x0, z1), (rx0, z1)), ((rx1, z1), (x1, z1))]
+    # East side has a gap where the climbing route comes over the edge
+    cg = LAYOUT['climb']['ledge']['z']
+    segs = [((x0, z0), (x1, z0)), ((x0, z0), (x0, z1)), ((x1, z0), (x1, cg[0])), ((x1, cg[1]), (x1, z1)), ((x0, z1), (rx0, z1)), ((rx1, z1), (x1, z1))]
     for (ax, az), (bx, bz) in segs:
         mx, mz = (ax + bx) / 2, (az + bz) / 2
         sx, sz = max(abs(bx - ax), 0.08), max(abs(bz - az), 0.08)
@@ -833,6 +838,18 @@ def build_lookout():
         box(PROPS, (mx, h + rail_h / 2, mz), (max(sx - 0.06, 0.03) if sx > 0.1 else 0.03, rail_h - 0.1, max(sz - 0.06, 0.03) if sz > 0.1 else 0.03), M_GLASS)
         collide_box((mx, h + rail_h / 2, mz), (sx / 2, rail_h / 2 + 0.3, sz / 2))
     point_light((cx, h + 2.2, cz), NEON['sky'], 70, 0.3)
+    # Climbing ledge: a block half the deck's height, with glowing grip lines on both climbable faces
+    cl = LAYOUT['climb']['ledge']
+    lx0, lx1 = cl['x']
+    lz0, lz1 = cl['z']
+    lt = cl['top']
+    box(PROPS, ((lx0 + lx1) / 2, lt / 2, (lz0 + lz1) / 2), (lx1 - lx0, lt, lz1 - lz0), M_PANEL, collide=True)
+    for wall in LAYOUT['climb']['walls']:
+        wx = wall['x'] - wall['dir'][0] * 0.015
+        for k in range(1, 4):
+            y = wall['from'] + (wall['top'] - wall['from']) * k / 4
+            box(None, (wx, y, (lz0 + lz1) / 2), (0.02, 0.035, lz1 - lz0 - 0.3), None, neon='sky')
+        box(None, (wx, wall['top'] - 0.02, (lz0 + lz1) / 2), (0.03, 0.04, lz1 - lz0), None, neon='cyan')
 
 
 def build_lamps():

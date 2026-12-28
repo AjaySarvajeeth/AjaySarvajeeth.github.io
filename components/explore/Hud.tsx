@@ -257,6 +257,7 @@ function Help({ onClose }: { onClose: () => void }) {
     ['Move the mouse', 'look around (edges keep turning)'],
     ['Drag · scroll', 'orbit · zoom'],
     ['E / Enter', 'interact'],
+    ['Space', 'jump · climb the glowing ledges'],
     ['F', 'wave'],
     ['B', 'hoverboard'],
     ['Teleport pads', 'fast travel between districts'],
@@ -285,6 +286,7 @@ function Help({ onClose }: { onClose: () => void }) {
           <li>• Tap the ground to walk there, tap anything glowing to open it</li>
           <li>• Drag to look around, pinch to zoom</li>
           <li>• ⚡ button for the hoverboard, glowing hexagons to teleport</li>
+          <li>• ⤒ button to jump, or to climb the lookout&apos;s glowing ledges</li>
         </ul>
         <button
           type="button"
@@ -354,6 +356,43 @@ function Toast() {
         </span>
       </div>
     </div>
+  )
+}
+
+// ---------------------------------------------------------------- jump / climb
+/** Space hint next to a climbable wall (read from the scene every frame). */
+function ClimbPrompt() {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    let raf = requestAnimationFrame(function loop() {
+      setShow((v) => (v === live.canClimb ? v : live.canClimb))
+      raf = requestAnimationFrame(loop)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  if (!show) return null
+  return (
+    <p className={cn(glass, 'absolute bottom-40 left-1/2 -translate-x-1/2 px-4 py-2 text-sm [@media(pointer:coarse)]:bottom-60')}>
+      <kbd className="mr-2 rounded-md border border-sky-300/40 bg-sky-300/10 px-2 py-0.5 font-mono text-xs text-sky-100 [@media(pointer:coarse)]:hidden">Space</kbd>
+      Climb
+    </p>
+  )
+}
+
+/** Touch: jump (and climb) button above the minimap. */
+function JumpButton() {
+  return (
+    <button
+      type="button"
+      aria-label="Jump or climb"
+      onPointerDown={(e) => {
+        e.preventDefault()
+        input.jump = true
+      }}
+      className="pointer-events-auto absolute bottom-36 right-8 hidden h-16 w-16 touch-none select-none items-center justify-center rounded-full border border-cyan-300/40 bg-black/50 text-2xl text-cyan-100 backdrop-blur active:scale-95 active:bg-cyan-300/20 [@media(pointer:coarse)]:flex"
+    >
+      ⤒
+    </button>
   )
 }
 
@@ -432,8 +471,10 @@ export function Hud({ onOpen }: { onOpen: (id: string) => void }) {
       {free ? <TravelMenu /> : null}
       {s.trophies ? <Trophies onClose={() => exploreStore.set({ trophies: false })} /> : null}
 
+      {free ? <ClimbPrompt /> : null}
       {free ? (
         <>
+          <JumpButton />
           <Minimap className="absolute bottom-4 right-4 h-36 w-36 [@media(pointer:coarse)]:h-28 [@media(pointer:coarse)]:w-28" />
           <Joystick />
         </>

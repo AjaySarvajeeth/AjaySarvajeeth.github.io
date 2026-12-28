@@ -13,6 +13,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import colliders from './colliders.json'
 import { input } from './input'
+import { live } from './store'
 import { createFallsMaterial, createWaterMaterial, fallsOrigin } from './water'
 
 export const WORLD_URL = '/models/world/world.glb'
@@ -72,7 +73,21 @@ export function onGroundClick(e: ThreeEvent<MouseEvent>) {
 type V3 = [number, number, number]
 
 /** Leaves bend in a gentle wind, more towards the top of each tree. */
-function swayingFoliage(nodeScale: THREE.Vector3) {
+/** Point the scenery keeps clear of the camera's view (the avatar's chest), shared by the faded materials */
+const sightFocus = { value: new THREE.Vector3() }
+
+const SIGHT_FADE = /* glsl */ `
+// Dissolve (dithered) near the camera and anywhere along the sight line to the avatar
+vec3 sightDir = uFocus - cameraPosition;
+float sightLen = length(sightDir);
+float along = clamp(dot(vSceneWorld - cameraPosition, sightDir) / max(sightLen * sightLen, 1e-4), 0.0, 1.0);
+float offLine = distance(vSceneWorld, cameraPosition + sightDir * along);
+float keep = smoothstep(1.2, 2.6, distance(vSceneWorld, cameraPosition));
+if (along < 0.95) keep = min(keep, smoothstep(0.7, 1.6, offLine));
+if (keep < fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453)) discard;`
+
+/** Flat-shaded scenery (trees, rocks); leaves can sway in a gentle wind, more towards the top of each tree. */
+function natureMaterial(nodeScale: THREE.Vector3, sway: boolean) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
   const uTime = { value: 0 }
   // meshopt-quantized geometry is scaled by its node, so world offsets are converted back
@@ -81,28 +96,27 @@ function swayingFoliage(nodeScale: THREE.Vector3) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uTime
     shader.uniforms.uInvScale = uInvScale
+    shader.uniforms.uFocus = sightFocus
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uInvScale;\nvarying vec3 vLeafWorld;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uInvScale;\nvarying vec3 vSceneWorld;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-vec3 swayW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+${
+  sway
+    ? `vec3 swayW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 float swayH = max(0.0, swayW.y - 0.6);
 float swayA = sin(uTime * 1.2 + swayW.x * 0.3 + swayW.z * 0.22) * 0.6 + sin(uTime * 2.3 + swayW.x * 0.9 + swayW.z * 0.7) * 0.25;
-transformed += vec3(swayA * 0.03 * swayH, 0.0, swayA * 0.018 * swayH) * uInvScale;
-vLeafWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+transformed += vec3(swayA * 0.03 * swayH, 0.0, swayA * 0.018 * swayH) * uInvScale;`
+    : ''
+}
+vSceneWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
       )
-    // Leaves right in front of the camera dissolve (dithered) instead of filling the screen
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLeafWorld;')
-      .replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
-float leafNear = smoothstep(1.2, 2.6, distance(vLeafWorld, cameraPosition));
-if (leafNear < fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453)) discard;`
-      )
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSceneWorld;\nuniform vec3 uFocus;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${SIGHT_FADE}`)
   }
-  m.customProgramCacheKey = () => 'explore-foliage'
+  m.customProgramCacheKey = () => (sway ? 'explore-foliage' : 'explore-nature')
   return m
 }
 
@@ -131,18 +145,19 @@ export function World() {
       }),
       rock: new THREE.MeshBasicMaterial({ vertexColors: true }),
       // Trees, rocks and flowers take the scene's dusk lighting, faceted like the rest of the island
-      nature: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-      foliage: swayingFoliage(nodes.foliage.scale),
+      nature: natureMaterial(nodes.nature.scale, false),
+      foliage: natureMaterial(nodes.foliage.scale, true),
       water: createWaterMaterial(),
       falls: createFallsMaterial()
     }
-  }, [tex, nodes.foliage.scale])
+  }, [tex, nodes.foliage.scale, nodes.nature.scale])
   useFrame((frame) => {
     const t = frame.clock.elapsedTime
     materials.water.uniforms.uTime.value = t
     materials.falls.uniforms.uTime.value = t
     const sway = materials.foliage.userData.uTime as { value: number } | undefined
     if (sway) sway.value = t
+    sightFocus.value.set(live.pos.x, live.pos.y + 1.2, live.pos.z)
   })
   const falls = useMemo(() => {
     const { dir, origin } = fallsOrigin()

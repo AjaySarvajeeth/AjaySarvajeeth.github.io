@@ -48,8 +48,10 @@ The agent only answers from `data/*`: update those files and its knowledge updat
 `/explore` is an optional walkable island (the scroll site stays the default). Rapier physics and the world
 assets load only on that route.
 
-- **Controls:** WASD/arrows + Shift, click or tap to walk, mouse-look, drag to orbit, E to interact, B for the
-  hoverboard; a joystick on touch.
+- **Controls:** WASD/arrows + Shift, click or tap to walk, mouse-look, drag to orbit, Space to jump (or climb
+  the lookout's glowing ledges), E to interact, B for the hoverboard; a joystick and jump button on touch.
+- **The avatar acts:** taps a kiosk before diving into it, casts at a skill crystal or the portal, opens a
+  Vault capsule, reaches for the telescope, and when left alone folds his arms, takes a call, listens or nods.
 - **Districts:** each section is its own place: the Holo Lab (projects as animated holograms; walking in dives
   the camera into the screen and opens the case study, and coming back flies out of it), the Neural Tree
   (skills), the Time Tunnel (career; every gate is a time-warp with a year counter), the Vault

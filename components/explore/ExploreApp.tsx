@@ -10,6 +10,7 @@ import { projects } from '@/data/projects'
 import { sound } from '@/components/sound/engine'
 import { Bloom } from '@/components/three/Bloom'
 import { detectQuality } from '@/components/three/quality'
+import { gesture } from './actions'
 import { Cubes } from './Cubes'
 import { director, resetDirector } from './director'
 import { Atmosphere, DirectorTick, DistrictWave, Guides, Pads, Triggers } from './DistrictFx'
@@ -23,6 +24,7 @@ import { CASE_FROM_WORLD_KEY } from './keys'
 import { Player } from './Player'
 import { diveInto, enterMap, exitMap, flyOutOf, playIntro, portalWarp, shouldPlayIntro, skipCinematic } from './sequences'
 import { Sky } from './Sky'
+import layout from './layout.json'
 import { exploreStore, interactableById } from './store'
 import { TimeTunnel } from './TimeTunnel'
 import { World } from './World'
@@ -60,9 +62,18 @@ export default function ExploreApp() {
   director.reduced = reducedMotion
 
   const open = useCallback(
-    (id: string) => {
+    async (id: string) => {
       const it = interactableById.get(id)
       if (!it) return
+      // The avatar does something with his hands first: taps the kiosk, casts at a crystal or the portal,
+      // opens a capsule, reaches for the telescope or terminal
+      const xz = (p: number[]): [number, number] => [p[0], p[2]]
+      if (it.kind === 'project') await gesture('Interact', xz(layout.kiosks[it.index].pos))
+      else if (it.kind === 'skill') await gesture('Cast', xz(layout.garden.crystals[it.index].pos))
+      else if (it.kind === 'cert') await gesture('Open', xz(layout.podiums[it.index].pos))
+      else if (it.kind === 'telescope') await gesture('Interact', xz(layout.telescope.pos))
+      else if (it.kind === 'resume') await gesture('Interact', xz(layout.terminal.pos))
+      else if (it.kind === 'contact') await gesture('Cast', xz(layout.portal.pos))
       if (it.kind === 'project') {
         const slug = projects[it.index].slug
         void diveInto(it.index, () => {

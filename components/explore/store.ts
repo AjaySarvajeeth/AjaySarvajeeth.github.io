@@ -269,6 +269,8 @@ export const exploreStore = {
 export const live = {
   pos: { x: layout.spawn.pos[0], y: 0, z: layout.spawn.pos[2] },
   vel: { x: 0, z: 0 },
+  /** A climbable wall is right in front of the player */
+  canClimb: false,
   yaw: layout.spawn.yaw,
   camYaw: 0
 }

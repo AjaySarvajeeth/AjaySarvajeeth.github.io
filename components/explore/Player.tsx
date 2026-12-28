@@ -17,6 +17,7 @@ import { avatar } from '@/data/avatar'
 import { sound } from '@/components/sound/engine'
 import { findMorph, setMorph } from '@/components/three/expression'
 import { createHoloUniforms, patchMaterial } from '@/components/three/holo'
+import { avatarActions, type Gesture } from './actions'
 import { director } from './director'
 import { input, moveWish } from './input'
 import { RETURN_KEY } from './keys'
@@ -32,6 +33,15 @@ const BODY_Y = HALF + RADIUS
 const WALK = 2.3
 const RUN = 5.4
 const BOARD = 7.5
+const JUMP_V = 7.2
+const CLIMB_V = 1.35
+const MANTLE_S = 0.45
+const IDLE_CLIPS = ['IdleArms', 'IdlePhone', 'IdleListen', 'Nod'] as const
+const GESTURES: Record<Gesture, { speed: number; contact: number }> = {
+  Interact: { speed: 1.45, contact: 0.42 },
+  Cast: { speed: 1, contact: 0.55 },
+  Open: { speed: 1.25, contact: 0.5 }
+}
 const BOARD_BOOST = 11
 const BOARD_LIFT = 0.24
 const BODY_LIFT_OFFSET = 0
@@ -74,8 +84,22 @@ export function saveReturnPose(kiosk?: number) {
 }
 
 /** Your avatar, cloned so it doesn't fight the home page's hologram over the shared GLB. */
+type Wall = (typeof layout.climb.walls)[number]
+
+/** The climbable wall right in front of someone standing at (x, y, z) facing `yaw`, if any. */
+function wallAhead(x: number, y: number, z: number, yaw: number): Wall | null {
+  for (const w of layout.climb.walls) {
+    const d = (w.x - x) * w.dir[0]
+    const facing = Math.sin(yaw) * w.dir[0] + Math.cos(yaw) * w.dir[1]
+    if (d > 0.2 && d < 0.95 && z > w.z[0] + 0.25 && z < w.z[1] - 0.25 && Math.abs(y - w.from) < 0.35 && facing > 0.45) return w
+  }
+  return null
+}
+
 function useAvatarRig() {
-  const { scene, animations } = useGLTF(avatar.url, false, true)
+  const { scene, animations: base } = useGLTF(avatar.url, false, true)
+  const { animations: extra } = useGLTF(avatar.actionsUrl ?? avatar.url, false, true)
+  const animations = useMemo(() => (avatar.actionsUrl ? [...base, ...extra] : base), [base, extra])
   return useMemo(() => {
     const root = cloneSkinned(scene)
     const plain = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
@@ -130,6 +154,7 @@ function useAvatarRig() {
       walk: act(clip(avatar.clips.walk, /walk/i)),
       run: act(clip(avatar.clips.run, /run/i)),
       wave: act(clip(avatar.clips.wave, /wave|greet/i)),
+      byName: (name: string) => act(clip(name, /^$/)),
       smile: findMorph(root, avatar.smile?.morph),
       rim,
       setHologram(on: boolean) {
@@ -175,6 +200,27 @@ export function Player({ reducedMotion, onOpen }: Props) {
     holoAt: -10,
     board: 0,
     roll: 0,
+    // Jumping and climbing
+    air: 0,
+    airW: 0,
+    jumpAt: -10,
+    jumpFresh: false,
+    climb: null as null | { wall: Wall; phase: 'up' | 'over'; y: number; t: number; z: number },
+    climbW: 0,
+    // One-shot or held clip layered over everything (gestures, landing, idle variations)
+    overlay: null as null | {
+      action: THREE.AnimationAction
+      lock: boolean
+      until: number
+      w: number
+      target: number
+      contactAt: number
+      resolve?: () => void
+      face?: [number, number]
+    },
+    idleT: 0,
+    idleNext: 7,
+    lastIdle: '',
     lastYaw: pose.yaw,
     fov: 0
   })
@@ -211,6 +257,72 @@ export function Player({ reducedMotion, onOpen }: Props) {
       mixer.stopAllAction()
     }
   }, [rig])
+
+  const extra = useMemo(() => {
+    const get = (n: string) => rig.byName(n)
+    const loops = { jumpLoop: get('JumpLoop'), climb: get('Climb') }
+    Object.values(loops).forEach((a) => {
+      a?.play()
+      a?.setEffectiveWeight(0)
+    })
+    return { ...loops, jumpStart: get('JumpStart'), get }
+  }, [rig])
+
+  /** Layer a clip over the body. Gestures lock movement and resolve at their contact moment. */
+  const playOverlay = useMemo(
+    () =>
+      (name: string, opts: { lock: boolean; speed?: number; hold?: number; contact?: number; face?: [number, number]; from?: number }) => {
+        const s = st.current
+        const action = extra.get(name)
+        if (!action) return Promise.resolve()
+        if (s.overlay) {
+          s.overlay.action.stop()
+          s.overlay.resolve?.()
+        }
+        const clipDur = action.getClip().duration
+        const loop = opts.hold !== undefined
+        action.reset()
+        action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity)
+        action.clampWhenFinished = true
+        action.setEffectiveTimeScale(opts.speed ?? 1)
+        action.setEffectiveWeight(0)
+        action.time = opts.from ?? 0
+        action.play()
+        const now = performance.now() / 1000
+        const length = loop ? opts.hold! : (clipDur - (opts.from ?? 0)) / (opts.speed ?? 1)
+        return new Promise<void>((resolve) => {
+          s.overlay = {
+            action,
+            lock: opts.lock,
+            until: now + Math.max(0.2, length - 0.12),
+            w: 0,
+            target: 1,
+            contactAt: opts.contact !== undefined ? now + (clipDur * opts.contact) / (opts.speed ?? 1) : -1,
+            resolve,
+            face: opts.face
+          }
+          if (opts.contact === undefined) {
+            // Non-gesture overlays resolve immediately
+            s.overlay.resolve = undefined
+            resolve()
+          }
+        })
+      },
+    [extra]
+  )
+
+  useEffect(() => {
+    avatarActions.gesture = (name, face) => {
+      const s = st.current
+      if (s.climb || s.overlay?.lock || exploreStore.get().board || s.air > 0.1) return Promise.resolve()
+      input.target = null
+      const g = GESTURES[name]
+      return playOverlay(name, { lock: true, speed: g.speed, contact: g.contact, face })
+    }
+    return () => {
+      avatarActions.gesture = null
+    }
+  }, [playOverlay])
 
   // Orbit (drag), zoom (wheel / pinch) on the canvas
   useEffect(() => {
@@ -319,11 +431,44 @@ export function Player({ reducedMotion, onOpen }: Props) {
     }
     const riding = exploreStore.get().board
 
+    // Climbing: up the wall, then over the top (collisions off, the path is known)
+    const cl = s.climb
+    if (cl) {
+      const w = cl.wall
+      const faceX = w.x - w.dir[0] * 0.42
+      let nx = faceX
+      let ny = cl.y
+      if (cl.phase === 'up') {
+        cl.y = Math.min(w.top - 0.3, cl.y + CLIMB_V * dt)
+        ny = cl.y
+        if (cl.y >= w.top - 0.3) {
+          cl.phase = 'over'
+          cl.t = 0
+        }
+      } else {
+        cl.t = Math.min(1, cl.t + dt / MANTLE_S)
+        const e = cl.t * cl.t * (3 - 2 * cl.t)
+        nx = THREE.MathUtils.lerp(faceX, w.x + w.dir[0] * 0.5, e)
+        ny = THREE.MathUtils.lerp(w.top - 0.3, w.top, Math.min(1, e * 1.6))
+        if (cl.t >= 1) {
+          s.climb = null
+          s.vy = 0
+          if (w.top >= layout.lookout.height - 0.05) exploreStore.unlock('summit')
+        }
+      }
+      b.setNextKinematicTranslation({ x: nx, y: ny + BODY_Y + 0.02, z: cl.z })
+      s.vel.set(0, 0, 0)
+      s.speed = 0
+      s.yaw = dampAngle(s.yaw, Math.atan2(w.dir[0], w.dir[1]), 14, dt)
+      return
+    }
+
     let wx = 0
     let wz = 0
     let run = false
-    const wish = director.locked ? null : moveWish()
-    if (director.locked) input.target = null
+    const held = director.locked || !!s.overlay?.lock
+    const wish = held ? null : moveWish()
+    if (held) input.target = null
     if (wish) {
       wx = right.x * wish.x + fwd.x * wish.y
       wz = right.z * wish.x + fwd.z * wish.y
@@ -351,7 +496,29 @@ export function Player({ reducedMotion, onOpen }: Props) {
     const lambda = riding ? (wx || wz ? 2.4 : 1.3) : wx || wz ? 10 : 14
     s.vel.x = THREE.MathUtils.damp(s.vel.x, wx * max, lambda, dt)
     s.vel.z = THREE.MathUtils.damp(s.vel.z, wz * max, lambda, dt)
-    s.vy = controller.computedGrounded() ? -1 : s.vy - GRAVITY * dt
+    const grounded = controller.computedGrounded()
+    s.air = grounded && s.vy <= 0 ? 0 : s.air + dt
+    // Space: climb if facing a climbable wall, otherwise jump
+    if (input.jump) {
+      input.jump = false
+      if (!held && !riding && s.air < 0.12) {
+        const feetY = pos.y - BODY_Y
+        const wall = wallAhead(pos.x, feetY, pos.z, s.yaw)
+        if (wall) {
+          s.climb = { wall, phase: 'up', y: feetY, t: 0, z: THREE.MathUtils.clamp(pos.z, wall.z[0] + 0.35, wall.z[1] - 0.35) }
+          input.target = null
+          sound.play('step')
+          return
+        }
+        s.vy = JUMP_V
+        s.air = 0.13
+        s.jumpAt = performance.now() / 1000
+        s.jumpFresh = true
+        sound.play('whoosh')
+      }
+    }
+    if (s.vy > 0) s.vy -= GRAVITY * dt
+    else s.vy = grounded ? -1 : s.vy - GRAVITY * dt
 
     controller.computeColliderMovement(
       c,
@@ -404,8 +571,62 @@ export function Player({ reducedMotion, onOpen }: Props) {
       board.current.rotation.set(0, s.yaw, s.roll)
     }
 
+    // --- overlays (gestures, landing, idle variations), jump and climb layers
+    const now = performance.now() / 1000
+    const moving = !!moveWish() || !!input.target
+    const ov = s.overlay
+    if (ov) {
+      if (ov.resolve && ov.contactAt > 0 && now >= ov.contactAt) {
+        ov.resolve()
+        ov.resolve = undefined
+      }
+      if (now >= ov.until || (!ov.lock && moving) || s.climb) ov.target = 0
+      ov.w = THREE.MathUtils.damp(ov.w, ov.target, ov.target ? 10 : 7, dt)
+      ov.action.setEffectiveWeight(ov.w)
+      if (ov.face) s.yaw = dampAngle(s.yaw, Math.atan2(ov.face[0] - feet.x, ov.face[1] - feet.z), 10, dt)
+      if (ov.target === 0 && ov.w < 0.02) {
+        ov.action.stop()
+        ov.resolve?.()
+        s.overlay = null
+      }
+    }
+    const ow = s.overlay?.w ?? 0
+    const inAir = s.air > 0.1 && !s.climb
+    const wasAir = s.airW > 0.5
+    s.airW = THREE.MathUtils.damp(s.airW, inAir ? 1 : 0, inAir ? 12 : 16, dt)
+    // Landing from a real jump or drop: a quick knees-bend, skipped when running on
+    if (wasAir && !inAir && s.speed < 1.5 && !s.overlay) void playOverlay('JumpLand', { lock: false, speed: 1.8, from: 0.15 })
+    s.climbW = THREE.MathUtils.damp(s.climbW, s.climb ? (s.climb.phase === 'up' ? 1 : 1 - s.climb.t) : 0, 12, dt)
+    const sinceJump = now - s.jumpAt
+    const startW = inAir && sinceJump < 0.4 ? 1 - sinceJump / 0.4 : 0
+    if (s.jumpFresh && extra.jumpStart) {
+      s.jumpFresh = false
+      extra.jumpStart.reset().play()
+      extra.jumpStart.time = 0.55
+      extra.jumpStart.setEffectiveTimeScale(1.6)
+    }
+    extra.jumpStart?.setEffectiveWeight(startW * s.airW)
+    extra.jumpLoop?.setEffectiveWeight(s.airW * (1 - startW) * (1 - s.climbW))
+    if (extra.climb) {
+      extra.climb.setEffectiveWeight(s.climbW)
+      extra.climb.setEffectiveTimeScale(s.climb?.phase === 'up' ? 1.3 : 0.6)
+    }
+    live.canClimb = !s.climb && !riding && s.air < 0.1 && !!wallAhead(feet.x, feet.y, feet.z, s.yaw)
+
+    // Idle personality: after standing still a while, fold arms, take a call, listen or nod
+    const store0 = exploreStore.get()
+    const idleOk = s.speed < 0.1 && !s.waving && !riding && !s.overlay && !s.climb && !inAir && !director.locked && !store0.cinematic && !store0.map
+    s.idleT = idleOk ? s.idleT + dt : 0
+    if (s.idleT > s.idleNext) {
+      s.idleT = 0
+      s.idleNext = 8 + Math.random() * 6
+      const pick = IDLE_CLIPS.filter((c) => c !== s.lastIdle)[Math.floor(Math.random() * (IDLE_CLIPS.length - 1))]
+      s.lastIdle = pick
+      void playOverlay(pick, pick === 'Nod' ? { lock: false, speed: 1 } : { lock: false, hold: 4.5 + Math.random() * 2 })
+    }
+
     // --- avatar animation: idle → walk → run by ground speed, shared gait phase (standing still on the board)
-    const speed = riding ? 0 : s.speed
+    const speed = riding || inAir ? 0 : s.speed
     const idleW = 1 - THREE.MathUtils.smoothstep(speed, 0.15, 0.7)
     const runW = THREE.MathUtils.smoothstep(speed, 2.8, 4.4)
     const walkW = Math.max(0, 1 - idleW - runW)
@@ -416,10 +637,12 @@ export function Player({ reducedMotion, onOpen }: Props) {
     s.waveW = THREE.MathUtils.damp(s.waveW, s.waving && speed < 0.5 ? 1 : 0, 8, dt)
     if (s.waving && speed > 0.8) s.waving = false
     const bodyW = 1 - s.waveW
-    rig.idle?.setEffectiveWeight(idleW * bodyW)
-    rig.walk?.setEffectiveWeight(walkW * bodyW)
-    rig.run?.setEffectiveWeight(runW * bodyW)
-    rig.wave?.setEffectiveWeight(s.waveW)
+    // Locomotion fills in whatever the jump, climb and overlay layers leave
+    const loco = bodyW * (1 - ow) * (1 - s.airW) * (1 - s.climbW)
+    rig.idle?.setEffectiveWeight(idleW * loco)
+    rig.walk?.setEffectiveWeight(walkW * loco)
+    rig.run?.setEffectiveWeight(runW * loco)
+    rig.wave?.setEffectiveWeight(s.waveW * (1 - ow))
     if (!s.waving && s.waveW < 0.01) rig.wave?.stop()
     if (avatar.smile) setMorph(rig.smile, THREE.MathUtils.lerp(avatar.smile.rest, avatar.smile.wave, s.waveW))
     const { walk, run } = rig
@@ -531,6 +754,9 @@ export function Player({ reducedMotion, onOpen }: Props) {
     // A small sphere (not a thin ray) so posts and lamp heads beside the line of sight also push the camera in
     const hit = world.castShape(cam.target, IDENTITY, tmp.d, camProbe, 0, boardDist, false, undefined, SCENERY_ONLY)
     if (hit) dist = Math.max(0.8, hit.time_of_impact - 0.05)
+    // The sphere ignores anything it starts inside (standing against a wall); a ray still catches that
+    const ray = world.castRay(new rapier.Ray(cam.target, tmp.d), dist, true, undefined, SCENERY_ONLY)
+    if (ray) dist = Math.max(0.8, Math.min(dist, ray.timeOfImpact - 0.25))
     const want = tmp.want.copy(cam.target).addScaledVector(tmp.d, dist)
     director.chase.pos.copy(want)
     director.chase.look.copy(cam.target)

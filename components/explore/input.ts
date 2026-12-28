@@ -8,7 +8,8 @@ export const input = {
   /** Click-to-move destination; `then` opens an interactable on arrival */
   target: null as null | { pos: Vec3; run: boolean; then?: string },
   interact: false,
-  wave: false
+  wave: false,
+  jump: false
 }
 
 const MOVE: Record<string, [number, number]> = {
@@ -55,7 +56,12 @@ export function bindKeyboard(handlers: { onEscape: () => void; onHelp: () => voi
     input.keys.add(e.code)
     if (e.repeat) return
     if (e.code !== 'Escape') handlers.onAny()
-    if (e.code === 'KeyE' || e.code === 'Enter') input.interact = true
+    if (e.code === 'Space') {
+      // Leave Space alone on focused buttons and links (keyboard activation)
+      if ((e.target as HTMLElement | null)?.closest?.('button, a')) return
+      e.preventDefault()
+      input.jump = true
+    } else if (e.code === 'KeyE' || e.code === 'Enter') input.interact = true
     else if (e.code === 'KeyF') input.wave = true
     else if (e.code === 'Escape') handlers.onEscape()
     else if (e.code === 'KeyH' || e.key === '?') handlers.onHelp()

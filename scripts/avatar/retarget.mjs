@@ -1,4 +1,4 @@
-// Retargets CC0 idle / walk / run / wave clips onto an Avaturn (Mixamo-named) T-pose avatar and
+// Retargets CC0 locomotion, gesture, jump, climb and idle-variation clips onto an Avaturn (Mixamo-named) T-pose avatar and
 // darkens its hair. World-space retargeting: each bone gets the source bone's rotation relative to
 // the source T-pose, applied on top of the target's T-pose. See README.md for usage.
 import { NodeIO } from '@gltf-transform/core'
@@ -64,16 +64,17 @@ function pose(h, doc, clipName, t = 0) {
 
 const wpos = (o) => o.getWorldPosition(new THREE.Vector3())
 
-const [input, output] = process.argv.slice(2)
-if (!input || !output) {
-  console.error('Usage: node scripts/avatar/retarget.mjs <avaturn-t-pose.glb> <out.glb>  (see scripts/avatar/README.md)')
+const [input, output, actionsOut] = process.argv.slice(2)
+if (!input || !output || !actionsOut) {
+  console.error('Usage: node scripts/avatar/retarget.mjs <avaturn-t-pose.glb> <avatar.glb> <actions.glb>  (see scripts/avatar/README.md)')
   process.exit(1)
 }
 // CC0 animation sources (download links in README.md)
 const UAL = process.env.UAL_GLB
+const UAL2 = process.env.UAL2_GLB
 const M2M_DIR = process.env.M2M_DIR
-if (!UAL || !M2M_DIR) {
-  console.error('Set UAL_GLB (Quaternius UAL1 Standard .glb) and M2M_DIR (folder with Mesh2Motion animations_*.glb)')
+if (!UAL || !UAL2 || !M2M_DIR) {
+  console.error('Set UAL_GLB / UAL2_GLB (Quaternius UAL1 and UAL2 Standard .glb) and M2M_DIR (folder with Mesh2Motion animations_*.glb)')
   process.exit(1)
 }
 const M2M = M2M_DIR + '/animations_greeting.glb'
@@ -105,7 +106,22 @@ const jobs = [
   { out: 'Idle', file: M2M_DIR + '/animations_idle-a.glb', name: 'Idle_A', loop: true, armsIn: 11 },
   { out: 'Walk', file: UAL, name: 'Walk_Formal_Loop', loop: true, armsIn: 9 },
   { out: 'Run', file: UAL, name: 'Jog_Fwd_Loop', loop: true, armsIn: 4 },
-  { out: 'Wave', file: M2M, name: 'Greeting', loop: false, speed: 1.3 }
+  { out: 'Wave', file: M2M, name: 'Greeting', loop: false, speed: 1.3 },
+  // Explore mode: jumping and climbing
+  { explore: true, out: 'JumpStart', file: UAL, name: 'Jump_Start', armsIn: 4 },
+  { explore: true, out: 'JumpLoop', file: UAL, name: 'Jump_Loop', loop: true, armsIn: 4 },
+  { explore: true, out: 'JumpLand', file: UAL, name: 'Jump_Land', armsIn: 4 },
+  // In-place climbing cycle; the game raises the body up the wall while it loops
+  { explore: true, out: 'Climb', file: UAL2, name: 'ClimbUp_1m', loop: true },
+  // Gestures at the districts
+  { explore: true, out: 'Interact', file: UAL, name: 'Interact', armsIn: 6 },
+  { explore: true, out: 'Cast', file: UAL, name: 'Spell_Simple_Shoot', speed: 0.6 },
+  { explore: true, out: 'Open', file: UAL2, name: 'Chest_Open' },
+  // Idle personality
+  { explore: true, out: 'IdleArms', file: UAL2, name: 'Idle_FoldArms_Loop', loop: true },
+  { explore: true, out: 'IdlePhone', file: UAL2, name: 'Idle_TalkingPhone_Loop', loop: true, armsIn: 6 },
+  { explore: true, out: 'IdleListen', file: M2M_DIR + '/animations_idle-listening.glb', name: 'Idle Listening', loop: true, armsIn: 9 },
+  { explore: true, out: 'Nod', file: UAL2, name: 'Yes', armsIn: 9 }
 ]
 
 const docs = new Map()
@@ -212,5 +228,16 @@ for (const m of root.listMaterials()) {
 await toneLips(target)
 addSmile(target)
 
+// Explore-only clips go in a separate animation file (skeleton nodes only, no mesh or textures) so the
+// home page keeps loading the small avatar; three.js binds clips to bones by name
+const exploreClips = new Set(jobs.filter((j) => j.explore).map((j) => j.out))
+const actions = await io.readBinary(await io.writeBinary(target))
+for (const a of actions.getRoot().listAnimations()) if (!exploreClips.has(a.getName())) a.dispose()
+for (const n of actions.getRoot().listNodes()) n.setMesh(null).setSkin(null)
+for (const list of [actions.getRoot().listMeshes(), actions.getRoot().listSkins(), actions.getRoot().listMaterials(), actions.getRoot().listTextures()]) list.forEach((x) => x.dispose())
+await io.write(actionsOut, actions)
+console.log('wrote', actionsOut)
+
+for (const a of root.listAnimations()) if (exploreClips.has(a.getName())) a.dispose()
 await io.write(output, target)
 console.log('wrote', output)

@@ -10,6 +10,8 @@ export type AvatarConfig = {
   clips: { idle?: string; wave?: string; walk?: string; run?: string }
   /** Bone names for cursor tracking; when omitted, bones ending in "Neck"/"Head" are used. */
   bones?: { head?: string; neck?: string }
+  /** Animation-only GLB with the extra explore-mode clips (bound to the same bones by name) */
+  actionsUrl?: string
   /** Smile morph target and its weight at rest and while waving */
   smile?: { morph: string; rest: number; wave: number }
 }
@@ -22,6 +24,8 @@ export const avatar: AvatarConfig = {
   height: 1.85,
   rotationY: 0,
   clips: { idle: 'Idle', wave: 'Wave', walk: 'Walk', run: 'Run' },
+  // Jump, climb, district gestures and idle variations (scripts/avatar)
+  actionsUrl: '/models/avatar-actions.glb',
   // Sculpted by scripts/avatar/smile.mjs (the Avaturn export has no facial blendshapes)
   smile: { morph: 'smile', rest: 0.7, wave: 1.3 }
 }
