@@ -33,7 +33,7 @@ void main() {
  * own post-processing passes. Takes over rendering: R3F skips its render when a frame callback
  * has a positive priority.
  */
-export function Bloom({ strength = 0.65, radius = 0.5, threshold = 0.9 }) {
+export function Bloom({ strength = 0.65, radius = 0.5, threshold = 1.0 }) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)

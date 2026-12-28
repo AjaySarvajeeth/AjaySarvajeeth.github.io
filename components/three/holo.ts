@@ -74,11 +74,21 @@ if (holoDist < 0.0) discard;`
         `#include <emissivemap_fragment>
 float holoBand = 1.0 - smoothstep(0.0, uEdge, holoDist);
 float holoScan = 0.55 + 0.45 * step(0.5, fract(vHoloWorld.y * 80.0 - uTime * 2.5));
-totalEmissiveRadiance += uEdgeColor * holoBand * holoScan * 5.0;
 float holoFresnel = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 3.0);
-totalEmissiveRadiance += uRimColor * holoFresnel * uRim;`
+vec3 holoGlow = uEdgeColor * holoBand * holoScan * 5.0 + uRimColor * holoFresnel * uRim;
+totalEmissiveRadiance += holoGlow;`
+      )
+      // Soft-cap the lit surface (not the hologram glow) below the bloom threshold, so bright
+      // clothing like a white shirt reads as fabric instead of blooming into a light source
+      .replace(
+        '#include <opaque_fragment>',
+        `vec3 holoLit = max(outgoingLight - holoGlow, vec3(0.0));
+float holoPeak = max(max(holoLit.r, holoLit.g), holoLit.b);
+if (holoPeak > 0.55) holoLit *= (0.55 + 0.17 * (1.0 - exp(-(holoPeak - 0.55) / 0.17))) / holoPeak;
+outgoingLight = holoLit + holoGlow;
+#include <opaque_fragment>`
       )
   }
-  material.customProgramCacheKey = () => 'holo-avatar'
+  material.customProgramCacheKey = () => 'holo-avatar-v2'
   material.needsUpdate = true
 }

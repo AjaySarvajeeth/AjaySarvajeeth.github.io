@@ -12,19 +12,12 @@ export type AvatarConfig = {
   bones?: { head?: string; neck?: string }
 }
 
-// Placeholder until a personal avatar is ready: "Hoodie Character" by Quaternius, CC0 (no attribution
-// required), https://poly.pizza/m/gKLBoRsyKe. To swap it:
-// 1. Export a rigged GLB with idle, wave, walk and run clips (e.g. MetaPerson or MPFB2, animated via mesh2motion.org)
-// 2. npx @gltf-transform/cli optimize my-avatar.glb public/models/avatar.glb --compress meshopt
-// 3. Update the clip names below (clip names: open the GLB in https://gltf-viewer.donmccurdy.com)
+// Ajay's avatar: generated with Avaturn (avaturn.me) from a photo, then animated with scripts/avatar
+// (CC0 clips: Quaternius Universal Animation Library walk/jog, Mesh2Motion idle and greeting).
+// To refresh it, export "Avatar (T-Pose)" from Avaturn and follow scripts/avatar/README.md.
 export const avatar: AvatarConfig = {
   url: '/models/avatar.glb',
   height: 1.85,
   rotationY: 0,
-  clips: {
-    idle: 'CharacterArmature|Idle',
-    wave: 'CharacterArmature|Wave',
-    walk: 'CharacterArmature|Walk',
-    run: 'CharacterArmature|Run'
-  }
+  clips: { idle: 'Idle', wave: 'Wave', walk: 'Walk', run: 'Run' }
 }

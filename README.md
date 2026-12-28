@@ -40,13 +40,7 @@ WebGL a 2D background and static fallbacks are shown.
 
 The agent only answers from `data/*`: update those files and its knowledge updates with them.
 
-## Swapping the avatar
+## The avatar
 
-Export a rigged GLB with idle, wave, walk and run clips (walk/run in place), then:
-
-```bash
-npx @gltf-transform/cli optimize my-avatar.glb public/models/avatar.glb --compress meshopt
-```
-
-and update the clip names in `data/avatar.ts`. The current placeholder is “Hoodie Character” by
-Quaternius (CC0).
+`public/models/avatar.glb` is generated from an Avaturn export with CC0 idle, walk, run and wave clips.
+To regenerate it, follow [scripts/avatar/README.md](scripts/avatar/README.md).
