@@ -233,7 +233,9 @@ void main() {
   float scan = 0.9 + 0.1 * sin(vUv.y * 640.0);
   float sweep = smoothstep(0.04, 0.0, abs(fract(uTime * 0.16 + uSeed) - vUv.y)) * 0.1;
   float flicker = 0.97 + 0.03 * sin(uTime * 41.0 + uSeed * 20.0);
-  vec3 col = tex.rgb * scan * flicker * (0.55 + 0.6 * uFocus);
+  // Content peaks below the bloom threshold, so bright screenshots don't blow out; only the scan
+  // edge, sweep and flash glow
+  vec3 col = tex.rgb * scan * flicker * (0.5 + 0.36 * uFocus);
   col += uTint * (sweep + edge * 2.5) * tex.a;
   col = mix(col, vec3(0.75, 1.0, 1.0) * 2.2, uFlash);
   float a = tex.a * (0.5 + 0.48 * uFocus);
@@ -256,7 +258,7 @@ type Panel = {
   lastDraw: number
 }
 
-function makePanel(project: Project, i: number, animate: boolean): Panel {
+function makePanel(project: Project, i: number, playVideo: boolean): Panel {
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
@@ -264,7 +266,7 @@ function makePanel(project: Project, i: number, animate: boolean): Panel {
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
-  const video = animate && project.video ? document.createElement('video') : null
+  const video = playVideo && project.video ? document.createElement('video') : null
   if (video && project.video) {
     video.src = project.video.preview
     video.muted = true
@@ -311,11 +313,12 @@ function redraw(panel: Panel, i: number, fonts: Fonts) {
  * Hologram screens for each project, in a coverflow carousel under the Projects heading. Synced with
  * the HTML cards through `projectStore`; clicking the front screen dives the camera into it.
  */
-export function ProjectHolos({ animate }: { animate: boolean }) {
+export function ProjectHolos({ animate, lite }: { animate: boolean; lite: boolean }) {
   const invalidate = useThree((s) => s.invalidate)
   const fontsReady = useFontsReady()
   const glow = useMemo(getGlowTexture, [])
-  const panels = useMemo(() => projects.map((p, i) => makePanel(p, i, animate)), [animate])
+  // Lite tier shows the video's poster: decoding and re-uploading video frames is the costly part
+  const panels = useMemo(() => projects.map((p, i) => makePanel(p, i, animate && !lite)), [animate, lite])
   const fonts = useMemo(() => (fontsReady ? fontFamilies() : null), [fontsReady])
   const meshes = useRef<Array<THREE.Mesh | null>>([])
   const group = useRef<THREE.Group>(null)
@@ -386,8 +389,9 @@ export function ProjectHolos({ animate }: { animate: boolean }) {
       return
     }
 
-    // Auto-advance while nobody is pointing at a project
-    if (animate && !flight && store.hovered === null && s.vis > 0.5) {
+    // Auto-advance while nobody is pointing at a project (never while a case study is open)
+    const onCase = world.caseIndex !== null
+    if (animate && !flight && !onCase && store.hovered === null && s.vis > 0.5) {
       s.timer += dt
       if (s.timer > ADVANCE_S) {
         s.timer = 0
@@ -417,11 +421,13 @@ export function ProjectHolos({ animate }: { animate: boolean }) {
       mesh.rotation.y = -sign * Math.min(a, 1) * 0.6
       mesh.scale.setScalar(1 - Math.min(a, 2) * 0.08)
 
-      const isFlight = flight?.index === i
+      const isFlight = flight?.index === i || world.caseIndex === i
       const front = i === store.active
       const lit = isFlight || store.hovered === i || (front && store.hovered === null)
       panel.focus = animate ? THREE.MathUtils.damp(panel.focus, lit ? 1 : 0, 6, dt) : lit ? 1 : 0
-      panel.fade = (1 - THREE.MathUtils.smoothstep(a, 1.3, 1.85)) * (flight && !isFlight ? 1 - fp : 1)
+      // Neighbours fade away during a dive and while parked on a case study
+      const solo = Math.max(flight ? fp : 0, world.caseBlend)
+      panel.fade = (1 - THREE.MathUtils.smoothstep(a, 1.3, 1.85)) * (isFlight ? 1 : 1 - solo)
 
       const u = panel.material.uniforms
       u.uTime.value = t
@@ -429,7 +435,7 @@ export function ProjectHolos({ animate }: { animate: boolean }) {
       u.uFade.value = panel.fade
       u.uFocus.value = panel.focus
       // A brief cyan flare as the camera passes into the screen
-      u.uFlash.value = isFlight ? Math.exp(-Math.pow((fp - 0.8) / 0.09, 2)) * 0.45 : 0
+      u.uFlash.value = flight?.index === i ? Math.exp(-Math.pow((fp - 0.8) / 0.09, 2)) * 0.45 : 0
       mesh.visible = panel.fade > 0.01
 
       if (panel.video && fonts && mesh.visible && t - panel.lastDraw > 1 / VIDEO_FPS && !panel.video.paused) {
@@ -445,7 +451,7 @@ export function ProjectHolos({ animate }: { animate: boolean }) {
   })
 
   const interactive = (e: ThreeEvent<PointerEvent | MouseEvent>, i: number) =>
-    world.params.panels > 0.6 && !world.flight && panels[i].fade > 0.5 && !isUiTarget(e.nativeEvent)
+    world.caseIndex === null && world.params.panels > 0.6 && !world.flight && panels[i].fade > 0.5 && !isUiTarget(e.nativeEvent)
 
   return (
     <group ref={group} position={PANELS_POS} visible={false}>

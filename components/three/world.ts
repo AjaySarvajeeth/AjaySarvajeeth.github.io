@@ -209,6 +209,10 @@ export const world = {
     /** Standing still on the hero or contact platform, facing the camera */
     home: true
   },
+  /** Project whose case study is open (the camera holds in front of its screen); null on the home page */
+  caseIndex: null as number | null,
+  /** 0 → scroll-driven home world, 1 → parked in front of the case study's screen */
+  caseBlend: 0,
   /** Fly-into-a-project-screen transition; null while scroll drives the camera */
   flight: null as null | { slug: string; index: number; start: number },
   velocity: new THREE.Vector3(),

@@ -4,6 +4,7 @@ import { Menu, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { SoundToggle } from '@/components/sound/SoundToggle'
 import { cn } from '@/lib/cn'
 
 // Root-relative so the links also work from /projects/<slug> pages
@@ -71,6 +72,7 @@ export function Navbar(props: { name: string }) {
               {item.label}
             </Link>
           ))}
+          <SoundToggle />
           <a
             href="/resume.pdf"
             className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 transition hover:bg-white/15 hover:ring-cyan-300/40 hover:shadow-[0_0_18px_-4px_rgba(34,211,238,0.6)]"
@@ -79,16 +81,19 @@ export function Navbar(props: { name: string }) {
           </a>
         </nav>
 
-        <button
+        <div className="flex items-center gap-2 md:hidden">
+          <SoundToggle />
+          <button
           type="button"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
           onClick={() => setOpen((o) => !o)}
-          className="inline-flex items-center justify-center rounded-xl bg-white/10 p-2 text-white ring-1 ring-white/15 md:hidden"
+          className="inline-flex items-center justify-center rounded-xl bg-white/10 p-2 text-white ring-1 ring-white/15"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+          </button>
+        </div>
       </div>
 
       <nav

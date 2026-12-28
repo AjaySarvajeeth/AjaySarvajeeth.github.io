@@ -3,13 +3,23 @@
 import Lenis from 'lenis'
 import { useEffect } from 'react'
 
+let lenis: Lenis | null = null
+
+/** Smoothly scrolls to a y position (Lenis when active, native smooth scrolling otherwise). */
+export function smoothScrollTo(y: number) {
+  const top = Math.max(0, Math.round(y))
+  if (lenis) lenis.scrollTo(top, { duration: 1.6 })
+  else window.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+}
+
 /** Inertial smooth scrolling (desktop wheel/trackpad; touch stays native) + smooth in-page anchors. */
 export function SmoothScroll() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const lenis = new Lenis({ lerp: 0.11 })
+    const instance = new Lenis({ lerp: 0.11 })
+    lenis = instance
     let raf = requestAnimationFrame(function loop(time) {
-      lenis.raf(time)
+      instance.raf(time)
       raf = requestAnimationFrame(loop)
     })
 
@@ -26,7 +36,7 @@ export function SmoothScroll() {
       // Capture phase on window runs before Next's <Link>, which would otherwise jump there instantly
       e.stopPropagation()
       // Lenis honours the target's scroll-margin-top (sections use scroll-mt-24 to clear the navbar)
-      lenis.scrollTo(target)
+      instance.scrollTo(target)
       window.history.pushState(null, '', url.hash)
     }
     window.addEventListener('click', onClick, true)
@@ -34,7 +44,8 @@ export function SmoothScroll() {
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('click', onClick, true)
-      lenis.destroy()
+      instance.destroy()
+      lenis = null
     }
   }, [])
 

@@ -1,4 +1,5 @@
 import { projectStore } from '@/components/projects/store'
+import { sound } from '@/components/sound/engine'
 import { projects } from '@/data/projects'
 import { world } from './world'
 
@@ -21,6 +22,7 @@ export function startFlight(slug: string) {
   world.flight = { slug, index, start: performance.now() }
   // Fades the HTML layer out so the 3D screen fills the view (see globals.css)
   document.documentElement.dataset.warp = 'on'
+  sound.play('whoosh')
   const go = navigate
   const from = window.location.pathname
   window.setTimeout(() => go(slug), FLIGHT_MS)

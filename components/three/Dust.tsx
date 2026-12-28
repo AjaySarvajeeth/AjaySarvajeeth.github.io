@@ -13,7 +13,7 @@ const Z_NEAR = 8
 const Z_FAR = -80
 
 /** Floating "latent space" dust along the whole camera path, plus warp streaks while flying. */
-export function Dust({ animate }: { animate: boolean }) {
+export function Dust({ animate, lite }: { animate: boolean; lite: boolean }) {
   const gl = useThree((s) => s.gl)
 
   const dust = useMemo(() => {
@@ -36,8 +36,10 @@ export function Dust({ animate }: { animate: boolean }) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
     g.setAttribute('aSize', new THREE.BufferAttribute(size, 1))
+    // Points are randomly ordered, so drawing a prefix thins the field evenly
+    g.setDrawRange(0, lite ? Math.round(DUST * 0.4) : DUST)
     return g
-  }, [])
+  }, [lite])
   const dustMat = useMemo(() => createGlowPointsMaterial({ opacity: 0.8, near: 0.4, far: 34 }), [])
 
   const streaks = useMemo(() => {
@@ -80,7 +82,7 @@ export function Dust({ animate }: { animate: boolean }) {
     const line = streakObj.current
     if (!line) return
     // Streaks stretch along the camera's motion, so fast scrolling between stations reads as a warp
-    const intensity = animate ? THREE.MathUtils.clamp((world.speed - 2) / 14, 0, 1) : 0
+    const intensity = animate && !lite ? THREE.MathUtils.clamp((world.speed - 2) / 14, 0, 1) : 0
     line.visible = intensity > 0.01
     if (!line.visible) return
     streakMat.opacity = intensity * 0.55

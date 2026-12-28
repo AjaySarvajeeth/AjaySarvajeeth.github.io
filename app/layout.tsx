@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import './globals.css'
+import { AgentPanel } from '@/components/agent/AgentPanel'
 import { BackgroundLayer } from '@/components/BackgroundLayer'
 import { BootOverlay } from '@/components/boot/BootOverlay'
 import { Navbar } from '@/components/Navbar'
@@ -41,8 +42,9 @@ export const metadata: Metadata = {
 }
 
 // Runs before first paint: decides whether the boot overlay plays (first home visit this session,
-// motion allowed, WebGL available). Without JS the overlay stays hidden.
-const bootScript = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('boot'))return;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(!window.WebGLRenderingContext)return;if(!/^(\\/[^/]+)?\\/?$/.test(location.pathname))return;d.dataset.boot='on'}catch(e){}})()`
+// motion allowed, a mouse/trackpad device, WebGL available). Phones get content straight away.
+// Without JS the overlay stays hidden.
+const bootScript = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('boot'))return;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(matchMedia('(pointer: coarse)').matches)return;if(!window.WebGLRenderingContext)return;if(!/^(\\/[^/]+)?\\/?$/.test(location.pathname))return;d.dataset.boot='on'}catch(e){}})()`
 
 export default function RootLayout({
   children
@@ -62,6 +64,7 @@ export default function RootLayout({
         <BackgroundLayer />
         <Navbar name={profile.shortName} />
         {children}
+        <AgentPanel />
         <CursorGlow />
       </body>
     </html>

@@ -7,14 +7,18 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { bootStore, isBootDone } from '@/components/boot/store'
+import { sound } from '@/components/sound/engine'
 import { avatar } from '@/data/avatar'
 import { Avatar } from './Avatar'
 import { Bloom } from './Bloom'
 import { DeepNet } from './DeepNet'
 import { Dust } from './Dust'
+import { projectStore } from '@/components/projects/store'
+import { projects } from '@/data/projects'
 import { endFlight, flightProgress, setFlightNavigator, startFlight } from './flight'
 import { scenePointer, useScenePointer } from './pointer'
 import { ProjectHolos } from './ProjectHolos'
+import { detectQuality } from './quality'
 import { Rail } from './Rail'
 import { SkillGalaxy } from './SkillGalaxy'
 import { Stage } from './Stage'
@@ -38,6 +42,9 @@ const PARAM_KEYS: Array<keyof Params> = ['avatar', 'stage', 'net', 'galaxy', 'ra
 const INTRO_PULLBACK = 2.2
 /** Camera distance in front of a project screen at the end of the dive: the screen overfills the view */
 const DIVE_DISTANCE = 1.1
+/** On a case study the camera backs off a little so the screen reads as a backdrop behind the page */
+const CASE_DISTANCE = 3.6
+const CASE_PARAMS: Params = { avatar: 0, stage: 0, net: 0.25, galaxy: 0, rail: 0, panels: 1, veilBase: 0.84, veilOut: 0 }
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
 function dampAngle(current: number, target: number, lambda: number, dt: number) {
@@ -46,7 +53,7 @@ function dampAngle(current: number, target: number, lambda: number, dt: number) 
 }
 
 /** Scroll position → camera pose, lens shift and scene parameters, every frame. */
-function TimelineDriver({ animate, active }: { animate: boolean; active: boolean }) {
+function TimelineDriver({ animate, active, route }: { animate: boolean; active: boolean; route: string | null }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const invalidate = useThree((s) => s.invalidate)
   const stations = useRef<MeasuredStation[]>([])
@@ -56,12 +63,20 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
       target: new THREE.Vector3(),
       prev: new THREE.Vector3(),
       dive: new THREE.Vector3(),
+      casePos: new THREE.Vector3(),
       rectA: new THREE.Vector4(),
       rectB: new THREE.Vector4()
     }),
     []
   )
-  const motion = useRef({ intro: animate ? 0 : 1, px: 0, py: 0, ready: false, walkerReady: false })
+  const motion = useRef({
+    intro: animate ? 0 : 1,
+    px: 0,
+    py: 0,
+    ready: false,
+    walkerReady: false,
+    caseMix: world.caseIndex !== null ? 1 : 0
+  })
 
   useEffect(() => {
     if (!active) return
@@ -81,11 +96,18 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', onScroll)
     }
-  }, [active, invalidate])
+  }, [active, invalidate, route]) // re-measure when the route swaps the page under the canvas
 
   useFrame((state, delta) => {
     const S = stations.current
-    if (!S.length) return
+    const m = motion.current
+    const onCase = world.caseIndex !== null
+    // Arriving from a dive: the camera is already at the screen, so continue from there
+    if (onCase && world.flight) {
+      m.caseMix = 1
+      endFlight()
+    }
+    if (!S.length && !onCase) return
     const dt = Math.min(delta, 0.05)
     const vw = state.size.width
     const vh = state.size.height
@@ -93,30 +115,53 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
     const compact = vw / vh < 1.15
     world.compact = compact
 
-    let i = 0
-    while (i < S.length - 2 && sy >= S[i + 1].key) i++
-    const a = S[i]
-    const b = S[Math.min(i + 1, S.length - 1)]
-    const u = b === a ? 0 : clamp((sy - a.key) / (b.key - a.key), 0, 1)
-    // Reduced motion: no camera flights, just cut between stations halfway
-    const e = animate ? smootherstep(u) : u < 0.5 ? 0 : 1
-
-    // Camera pose with an arc between stations
-    const camA = (compact && a.def.compactCamera) || a.def.camera
-    const camB = (compact && b.def.compactCamera) || b.def.camera
+    // Scroll-driven pose between the two stations around the current scroll position
+    let a: MeasuredStation | null = null
+    let b: MeasuredStation | null = null
+    let e = 0
     const { pos, target } = tmp
-    pos.set(
-      lerp(camA[0], camB[0], e),
-      lerp(camA[1], camB[1], e) + Math.sin(Math.PI * e) * (b.def.arc ?? 0.5),
-      lerp(camA[2], camB[2], e)
-    )
-    target.set(
-      lerp(a.def.target[0], b.def.target[0], e),
-      lerp(a.def.target[1], b.def.target[1], e),
-      lerp(a.def.target[2], b.def.target[2], e)
-    )
+    if (S.length) {
+      let i = 0
+      while (i < S.length - 2 && sy >= S[i + 1].key) i++
+      a = S[i]
+      b = S[Math.min(i + 1, S.length - 1)]
+      const u = b === a ? 0 : clamp((sy - a.key) / (b.key - a.key), 0, 1)
+      // Reduced motion: no camera flights, just cut between stations halfway
+      e = animate ? smootherstep(u) : u < 0.5 ? 0 : 1
 
-    const m = motion.current
+      // Camera pose with an arc between stations
+      const camA = (compact && a.def.compactCamera) || a.def.camera
+      const camB = (compact && b.def.compactCamera) || b.def.camera
+      pos.set(
+        lerp(camA[0], camB[0], e),
+        lerp(camA[1], camB[1], e) + Math.sin(Math.PI * e) * (b.def.arc ?? 0.5),
+        lerp(camA[2], camB[2], e)
+      )
+      target.set(
+        lerp(a.def.target[0], b.def.target[0], e),
+        lerp(a.def.target[1], b.def.target[1], e),
+        lerp(a.def.target[2], b.def.target[2], e)
+      )
+    }
+
+    // Case study: park in front of the project's screen; leaving it pulls the camera back out
+    m.caseMix = animate ? THREE.MathUtils.damp(m.caseMix, onCase ? 1 : 0, 2.4, dt) : onCase ? 1 : 0
+    if (!S.length) m.caseMix = 1
+    const cm = smootherstep(m.caseMix)
+    world.caseBlend = cm
+    if (cm > 0) {
+      // Scrolling the case study drifts the camera slowly back and up, so the backdrop still feels alive
+      const back = onCase ? clamp(sy / vh, 0, 4) * 0.35 : 0
+      tmp.casePos.set(PANELS_POS.x, PANELS_POS.y + 0.05 + back * 0.4, PANELS_POS.z + CASE_DISTANCE + back)
+      if (S.length) {
+        pos.lerp(tmp.casePos, cm)
+        target.lerp(PANELS_POS, cm)
+      } else {
+        pos.copy(tmp.casePos)
+        target.copy(PANELS_POS)
+      }
+    }
+
     if (animate) {
       m.px = THREE.MathUtils.damp(m.px, clamp(scenePointer.x, -1, 1), 3, dt)
       m.py = THREE.MathUtils.damp(m.py, clamp(scenePointer.y, -1, 1), 3, dt)
@@ -138,6 +183,7 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
     if (m.ready && dt > 0) world.velocity.subVectors(pos, tmp.prev).divideScalar(dt)
     else world.velocity.set(0, 0, 0)
     world.speed = animate ? world.velocity.length() : 0
+    sound.setSpeed(world.speed)
     tmp.prev.copy(pos)
     m.ready = true
 
@@ -146,8 +192,8 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
 
     // Lens shift: project the focal point into the active slot so 3D content sits in the layout.
     // Slot boxes are read live: cheap for two elements, and correct for sticky slots.
-    const boxA = a.el?.getBoundingClientRect() ?? null
-    const boxB = b === a ? boxA : (b.el?.getBoundingClientRect() ?? null)
+    const boxA = a?.el?.getBoundingClientRect() ?? null
+    const boxB = b === a ? boxA : (b?.el?.getBoundingClientRect() ?? null)
     const slotOffset = (box: DOMRect | null) => {
       if (!box) return [0, 0] as const
       const cx = box.left + box.width / 2
@@ -156,7 +202,8 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
     }
     const [ax, ay] = slotOffset(boxA)
     const [bx, by] = slotOffset(boxB)
-    camera.setViewOffset(vw, vh, lerp(ax, bx, e) * (1 - dive), lerp(ay, by, e) * (1 - dive), vw, vh)
+    const shift = (1 - dive) * (1 - cm)
+    camera.setViewOffset(vw, vh, lerp(ax, bx, e) * shift, lerp(ay, by, e) * shift, vw, vh)
     camera.updateProjectionMatrix()
 
     // Readability veil: spotlight the slot, dim the rest
@@ -166,12 +213,17 @@ function TimelineDriver({ animate, active }: { animate: boolean; active: boolean
     }
     world.veilRect.lerpVectors(slotRect(boxA, tmp.rectA), slotRect(boxB, tmp.rectB), e)
 
-    for (const k of PARAM_KEYS) world.params[k] = lerp(a.params[k], b.params[k], e)
+    for (const k of PARAM_KEYS) {
+      const scroll = a && b ? lerp(a.params[k], b.params[k], e) : CASE_PARAMS[k]
+      world.params[k] = lerp(scroll, CASE_PARAMS[k], cm)
+    }
+    if (cm > 0) world.veilRect.lerp(tmp.rectA.set(0, 0, 1, 1), cm)
     if (dive > 0) {
       for (const k of ['avatar', 'stage', 'galaxy', 'rail', 'veilOut'] as const) world.params[k] *= 1 - dive
       // The screen fills the view, then everything fades to black as the case study loads
       world.params.veilBase = Math.max(world.params.veilBase * (1 - dive), THREE.MathUtils.smoothstep(dive, 0.82, 1) * 0.9)
     }
+    if (!a || !b) return
 
     // The platform teleports between the hero and contact stations while it is powered down
     const hero = S.find((s) => s.def.name === 'hero')
@@ -224,14 +276,14 @@ function StudioEnvironment() {
 }
 
 /** The platform teleports between the hero and contact stations. */
-function StationRig({ animate }: { animate: boolean }) {
+function StationRig({ animate, lite }: { animate: boolean; lite: boolean }) {
   const group = useRef<THREE.Group>(null)
   useFrame(() => {
     group.current?.position.copy(world.avatarAt)
   })
   return (
     <group ref={group}>
-      <Stage animate={animate} />
+      <Stage animate={animate} lite={lite} />
     </group>
   )
 }
@@ -272,6 +324,25 @@ function BootProgress() {
   return null
 }
 
+/** Lite tier: render on demand at a capped rate (scrolling still invalidates extra frames). */
+function FrameThrottle({ fps }: { fps: number }) {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    let raf = 0
+    let last = 0
+    const loop = (t: number) => {
+      raf = requestAnimationFrame(loop)
+      if (t - last >= 1000 / fps - 2) {
+        last = t
+        invalidate()
+      }
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [fps, invalidate])
+  return null
+}
+
 function ReadySignal() {
   const frames = useRef(0)
   useFrame(() => {
@@ -281,15 +352,33 @@ function ReadySignal() {
   return null
 }
 
-/** The whole home page's 3D world: one fixed canvas behind the content, driven by scroll. */
-export default function WorldScene({ active, reducedMotion }: { active: boolean; reducedMotion: boolean }) {
+/** The site's 3D world: one fixed canvas behind the content, driven by scroll (and the route). */
+export default function WorldScene({
+  active,
+  caseSlug,
+  reducedMotion
+}: {
+  active: boolean
+  caseSlug: string | null
+  reducedMotion: boolean
+}) {
   const container = useRef<HTMLDivElement>(null)
   useScenePointer(container)
+  const [quality] = useState(detectQuality)
+  const lite = quality === 'lite'
+  const topDpr = lite ? 1.25 : 1.5
   // Upper bound on render resolution; R3F clamps it to the screen's own pixel ratio
-  const [maxDpr, setMaxDpr] = useState(1.5)
-  const [bloom, setBloom] = useState(true)
+  const [maxDpr, setMaxDpr] = useState(topDpr)
+  const [bloom, setBloom] = useState(!lite)
   const animate = !reducedMotion
   const router = useRouter()
+
+  // Case studies keep the world alive, parked in front of that project's screen
+  const caseIndex = caseSlug ? projects.findIndex((p) => p.slug === caseSlug) : -1
+  useEffect(() => {
+    world.caseIndex = caseIndex >= 0 ? caseIndex : null
+    if (caseIndex >= 0) projectStore.set({ active: caseIndex, hovered: null })
+  }, [caseIndex])
 
   // Project links on the home page dive into their hologram screen before the case study opens
   useEffect(() => {
@@ -330,12 +419,13 @@ export default function WorldScene({ active, reducedMotion }: { active: boolean;
         // Content sits on top of the canvas, so listen for pointer events on the page itself
         eventSource={document.body}
         eventPrefix="client"
-        frameloop={!active ? 'never' : animate ? 'always' : 'demand'}
+        frameloop={!active ? 'never' : animate && !lite ? 'always' : 'demand'}
         dpr={[1, maxDpr]}
         camera={{ position: [0, 1.25, 5.4 + (animate ? INTRO_PULLBACK : 0)], fov: 30, near: 0.1, far: 120 }}
         gl={{
-          // The bloom composer antialiases its own render target; a multisampled canvas would be wasted
-          antialias: false,
+          // With bloom the composer antialiases its own render target, so a multisampled canvas would be
+          // wasted; the lite tier has no bloom and needs the canvas to do it
+          antialias: lite,
           alpha: false,
           powerPreference: 'high-performance',
           toneMapping: THREE.NeutralToneMapping
@@ -348,19 +438,20 @@ export default function WorldScene({ active, reducedMotion }: { active: boolean;
             setBloom(false)
             setMaxDpr(1)
           }}
-          onIncline={() => setMaxDpr(1.5)}
+          onIncline={() => setMaxDpr(topDpr)}
         />
-        <TimelineDriver animate={animate} active={active} />
+        {active && animate && lite ? <FrameThrottle fps={30} /> : null}
+        <TimelineDriver animate={animate} active={active} route={caseSlug} />
         <BootProgress />
         <ambientLight intensity={0.55} />
         <StudioEnvironment />
-        <StationRig animate={animate} />
+        <StationRig animate={animate} lite={lite} />
         <WalkerRig animate={animate} />
         <DeepNet animate={animate} />
-        <ProjectHolos animate={animate} />
+        <ProjectHolos animate={animate} lite={lite} />
         <SkillGalaxy animate={animate} />
         <Rail animate={animate} />
-        <Dust animate={animate} />
+        <Dust animate={animate} lite={lite} />
         <Veil />
         {bloom ? <Bloom /> : null}
       </Canvas>

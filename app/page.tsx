@@ -13,6 +13,7 @@ import {
   Users,
   type LucideIcon
 } from 'lucide-react'
+import { AskAgentButton } from '@/components/agent/AskAgentButton'
 import { CopyButton } from '@/components/CopyButton'
 import { Footer } from '@/components/Footer'
 import { DecodeText } from '@/components/motion/DecodeText'
@@ -204,6 +205,9 @@ export default function Home() {
               <a href={`mailto:${profile.email}`} className={`${buttonClass} px-4 backdrop-blur`}>
                 <Mail className="h-4 w-4" /> Email
               </a>
+              <AskAgentButton
+                className={`${buttonClass} px-4 ring-cyan-300/40 backdrop-blur hover:shadow-[0_0_24px_-6px_rgba(34,211,238,0.7)]`}
+              />
             </div>
 
             <div
@@ -274,7 +278,7 @@ export default function Home() {
         <div id="project-grid" className="grid scroll-mt-24 gap-5 md:grid-cols-2">
           {projects.map((p, i) => (
             <Reveal key={p.slug} variant="scan" delay={(i % 2) * 140} className="rounded-2xl">
-              <ProjectHoverSync index={i}>
+              <ProjectHoverSync index={i} id={`project-${p.slug}`}>
                 <TiltCard className="h-full">
                   <ProjectCard project={p} />
                 </TiltCard>
@@ -319,7 +323,7 @@ export default function Home() {
         <div className="journey-grid xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:gap-10 2xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
           <ol className="relative ml-2 space-y-6 border-l border-white/10 pl-6 md:ml-3 md:pl-10">
             {profile.experience.map((job, i) => (
-              <li key={`${job.role}-${job.period}`} className="relative">
+              <li key={`${job.role}-${job.period}`} id={`job-${i}`} className="relative scroll-mt-28">
                 <span
                   aria-hidden="true"
                   className={`absolute -left-[31px] top-7 h-3 w-3 rounded-full ring-4 ring-black md:-left-[47px] ${
@@ -371,7 +375,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="mt-12">
+        <div id="education" className="mt-12 scroll-mt-28">
           <Reveal variant="fade-up">
             <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.3em] text-white/50">
               <GraduationCap className="h-4 w-4 text-cyan-300" aria-hidden="true" /> Education

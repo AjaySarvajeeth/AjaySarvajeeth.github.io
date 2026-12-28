@@ -51,7 +51,7 @@ export default function ProjectPage({ params }: PageProps) {
       <p className="mt-2 text-white/70">{project.tagline}</p>
 
       {project.video ? (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
+        <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-black/80">
           <video
             className="max-h-[70vh] w-full bg-black object-contain"
             controls
@@ -63,7 +63,7 @@ export default function ProjectPage({ params }: PageProps) {
           </video>
         </div>
       ) : project.image ? (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
+        <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-black/80">
           <img
             src={project.image}
             alt={project.title}
@@ -74,7 +74,7 @@ export default function ProjectPage({ params }: PageProps) {
 
       {project.flow ? <AgentFlow flow={project.flow} /> : null}
 
-      <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-6">
+      <div className="glass mt-6 rounded-2xl p-6">
         <p className="text-sm text-white/80">{project.summary}</p>
 
         <div className="mt-5 grid gap-6 md:grid-cols-2">
@@ -140,7 +140,7 @@ export default function ProjectPage({ params }: PageProps) {
           <div className="grid gap-6">
             {project.caseStudy.map((sec, i) => (
               <Reveal key={sec.title} variant={i % 2 ? 'slide-left' : 'slide-right'} delay={60}>
-                <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
+                <section className="glass rounded-2xl p-6">
                   <h2 className="text-base font-semibold">{sec.title}</h2>
                   {sec.body ? <p className="mt-2 text-sm text-white/70">{sec.body}</p> : null}
                   {sec.bullets?.length ? (
@@ -161,7 +161,7 @@ export default function ProjectPage({ params }: PageProps) {
 
         <Link
           href="/#projects"
-          className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-6 py-4 text-sm text-white/80 transition hover:bg-white/10"
+          className="glass inline-flex items-center justify-center rounded-2xl px-6 py-4 text-sm text-white/80 transition hover:text-white"
         >
           Browse more projects
         </Link>

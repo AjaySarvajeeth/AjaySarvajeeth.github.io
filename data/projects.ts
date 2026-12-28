@@ -33,7 +33,8 @@ export type Project = {
     image?: string
     pipeline?: string[]
   }
-  // Animated agent graph on the case study page; `log` is the trace line printed when a step runs
+  // Interactive agent graph on the case study page. `log` is the trace printed when a step runs; the
+  // visitor plays the human at the 'human' step (approve or reject). Scenarios swap trace lines.
   flow?: {
     lanes: Array<{
       title: string
@@ -45,6 +46,11 @@ export type Project = {
         log: string
       }>
     }>
+    /** One-line plan shown when the run pauses for approval */
+    plan: string
+    /** Trace printed if the visitor rejects the plan */
+    rejectLog: string[]
+    scenarios: Array<{ label: string; logs?: Record<string, string[]> }>
   }
 }
 
@@ -146,6 +152,24 @@ export const projects: Project[] = [
               log: 'audit.write     4/4 steps OK → summary sent'
             }
           ]
+        }
+      ],
+      plan: 'deallocate VM X → resize OS disk to 512GB → expand NTFS partition → validate',
+      rejectLog: ['graph.confirm   plan shown → user: "no"', 'graph.end       cancelled · 0 changes made · audit entry written'],
+      scenarios: [
+        { label: 'Resize OS disk to 512GB' },
+        {
+          label: 'Request with missing details',
+          logs: {
+            'Chat request': ['POST /chat      "Increase the OS disk on VM X"'],
+            Extract: ['llm.extract     vm=X  rg=?  disk=os  size=?'],
+            ASK: [
+              'graph.ask       missing: resource group, size → asking the user',
+              'user            "rg Y, make it 512GB"',
+              'llm.extract     vm=X  rg=Y  disk=os  size=512GB',
+              'graph.ask       all fields present → continue'
+            ]
+          }
         }
       ]
     },

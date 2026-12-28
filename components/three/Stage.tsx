@@ -271,7 +271,7 @@ function LightBeam({ animate }: { animate: boolean }) {
 
 const MOTES = 160
 
-function Motes({ animate }: { animate: boolean }) {
+function Motes({ animate, lite }: { animate: boolean; lite: boolean }) {
   const glow = useMemo(getGlowTexture, [])
   const data = useMemo(
     () => ({
@@ -296,7 +296,7 @@ function Motes({ animate }: { animate: boolean }) {
     const dt = Math.min(delta, 0.05)
     const transit = sceneState.edgeActive
     // Burst along the scan line while the avatar (de)materializes; a gentle trickle otherwise
-    data.budget += dt * (transit ? 150 : 7) * world.params.stage
+    data.budget += dt * (transit ? 150 : 7) * world.params.stage * (lite ? 0.4 : 1)
     for (let i = 0; i < MOTES && data.budget >= 1; i++) {
       if (data.life[i] > 0) continue
       data.budget -= 1
@@ -345,13 +345,13 @@ function Motes({ animate }: { animate: boolean }) {
 }
 
 /** Futuristic platform: grid floor, rotating HUD rings, teleport beam and rising motes. */
-export function Stage({ animate }: { animate: boolean }) {
+export function Stage({ animate, lite }: { animate: boolean; lite: boolean }) {
   return (
     <>
       <GridFloor animate={animate} />
       <HudRings animate={animate} />
       <LightBeam animate={animate} />
-      <Motes animate={animate} />
+      <Motes animate={animate} lite={lite} />
     </>
   )
 }

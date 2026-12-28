@@ -24,14 +24,21 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`.
 | `data/avatar.ts` | Avatar model, height and animation clip names |
 | `app/page.tsx` | Home page sections and the `data-scene-slot` boxes the 3D world projects into |
 | `components/three/world.ts` | Scroll "stations": camera poses and scene parameters per section |
-| `components/three/WorldScene.tsx` | The fixed canvas, timeline driver, walking avatar and project "dive" |
+| `components/three/WorldScene.tsx` | The fixed canvas, timeline driver, walking avatar, project "dive" and case-study backdrop |
+| `components/three/quality.ts` | Render tier: `lite` on touch / low-power devices (force with `?quality=lite` or `?quality=high`) |
+| `components/agent/` | "Ask my agent": BM25 retrieval over the data files, cited answers, navigation to the evidence |
+| `components/projects/AgentFlow.tsx` | Interactive agent graph on case studies (the visitor approves or rejects the plan) |
+| `components/sound/engine.ts` | Opt-in procedural WebAudio sound design (no audio files) |
 
 ## How the 3D world works
 
 A single fixed canvas sits behind the page. Each station in `world.ts` is tied to a section or a
 `data-scene-slot` element; scrolling interpolates the camera between stations, and a lens shift puts the
 focal point inside the slot so 3D content lines up with the layout. Everything degrades gracefully: reduced
-motion cuts between stations without flights, and without WebGL a 2D background and static fallbacks are shown.
+motion cuts between stations without flights, touch and low-power devices get a lighter render tier, and without
+WebGL a 2D background and static fallbacks are shown.
+
+The agent only answers from `data/*`: update those files and its knowledge updates with them.
 
 ## Swapping the avatar
 

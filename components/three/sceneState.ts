@@ -5,5 +5,7 @@ export const sceneState = {
   /** True while that edge is crossing the body (spawns particles, brightens the beam) */
   edgeActive: false,
   /** performance.now() of the latest pulse (arrival, wave) → floor shockwave + beam flash */
-  pulseAt: -1e6
+  pulseAt: -1e6,
+  /** performance.now() of the latest "wave at the visitor" request (e.g. the agent panel opening) */
+  waveRequestAt: -1e6
 }
